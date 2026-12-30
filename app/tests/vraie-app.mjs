@@ -80,13 +80,13 @@ try {
   });
   await essai('export en PDF', async () => {
     await aller(p, `fiche/${page.id}`); await p.locator('.guide h2').first().waitFor(); recus.push(`${page.id}.pdf`);
-    await p.getByRole('button', { name: 'Partager' }).click(); await recu(p, p.getByRole('button', { name: 'Enregistrer en PDF' }), 'PDF enregistré');
+    await p.getByRole('button', { name: 'Partager', exact: true }).click(); await recu(p, p.getByRole('button', { name: 'Enregistrer en PDF' }), 'PDF enregistré');
     const f = readFileSync(telechargement(`${page.id}.pdf`)); if (f.subarray(0, 5).toString() !== '%PDF-') throw new Error('ce n’est pas un PDF');
     writeFileSync(join(captures, 'exemple.pdf'), f); return `${Math.round(f.length / 1000)} ko`;
   });
   await essai('export en ZIP', async () => {
     recus.push(`${page.id}.zip`);
-    await p.getByRole('button', { name: 'Partager' }).click(); await recu(p, p.getByRole('button', { name: 'Enregistrer en ZIP' }), 'ZIP enregistré');
+    await p.getByRole('button', { name: 'Partager', exact: true }).click(); await recu(p, p.getByRole('button', { name: 'Enregistrer en ZIP' }), 'ZIP enregistré');
     writeFileSync(join(captures, 'exemple.zip'), readFileSync(telechargement(`${page.id}.zip`))); return `${Math.round(statSync(telechargement(`${page.id}.zip`)).size / 1000)} ko`;
   });
   await essai('logiciels installés reconnus', async () => { if (!catalogue.parcours.some((x) => x.id === 'pc-neuf')) return 'aucun parcours pc-neuf'; await aller(p, 'parcours/pc-neuf'); await p.locator('.etapes li li', { hasText: '7-Zip' }).getByText('Déjà installé').waitFor({ timeout: 60_000 }); });
