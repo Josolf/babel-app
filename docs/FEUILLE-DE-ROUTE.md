@@ -1,6 +1,6 @@
 # Feuille de route
 
-Écrite le 30 décembre 2026, après la version 0.4.0. Elle prévoit les 158 idées retenues, réunies en 116 chantiers, l'archive chiffrée et ses rangements, et les protections.
+Écrite le 30 décembre 2026, après la version 0.4.0. Elle prévoit les 159 idées retenues, réunies en 117 chantiers, l'archive chiffrée et ses rangements, et les protections.
 
 ## Reprendre ici
 
@@ -13,7 +13,7 @@ Un numéro est celui de l'idée d'origine. `14+64` : deux idées proches, faites
 
 | Lot | Version | Contenu | Idées | En plus |
 |---|---|---|---|---|
-| 1 | 0.5 | Fondations et premières protections | 36 | Séparer l'app et l'archive, mesures de sobriété, textes prêts à traduire, journal technique, P1 à P6 |
+| 1 | 0.5 | Fondations et premières protections | 36, 201 | Séparer l'app et l'archive, mesures de sobriété, textes prêts à traduire, journal technique, P1 à P6 |
 | 2 | 0.6 | Nouvelle archive chiffrée | 60, 31, 32 | A1 à A5, stockage compact |
 | 3 | 0.7 | Ranger son archive où l'on veut | 38+40 | L1 à L6 : GitHub, dossier, serveur, réseau local, Tailscale, téléphone. P7 |
 | 4 | 0.8 | Copies, coffre et protections | 92, 33+183, 43, 90, 185, 187 | P8 à P10 |
@@ -141,6 +141,14 @@ Tant que l'archive n'est pas chiffrée, rien de sensible n'entre dans Babel.
 - [ ] Brouillons enregistrés avant l'arrêt de l'app.
 - **Prêt quand** : 0.5.0 passe seule à 0.5.1 sur Windows et sur Android, connexion et réglages gardés, et un fichier abîmé ou mal signé est refusé.
 
+### 201. Les parcours deviennent des fiches comme les autres
+Demandé le 30 décembre 2026. « PC neuf » occupe un gros bouton en haut de l'accueil, alors que ce n'est qu'un usage parmi d'autres.
+
+- [ ] Retirer ces boutons de l'accueil, pour tous les parcours. Chacun devient une carte ordinaire, rangée dans Procédures, trouvée par la recherche et les étiquettes.
+- [ ] La page garde ses étapes à cocher, l'avancement et l'installation des logiciels manquants.
+- [ ] Au lot 2, dans le nouveau format : un parcours est une fiche qui a des étapes, avec texte, images, rayon et étiquettes au choix. A4 convertit ceux qui existent, cases cochées comprises.
+- **Prêt quand** : rien sur l'accueil ne distingue « PC neuf » d'une autre fiche, et refaire un PC marche comme avant.
+
 ### Séparer l'app et l'archive
 - [x] Le code, ses exemples, ses tests et ses captures ne dépendent plus d'aucune vraie fiche. Une petite bibliothèque inventée, [exemple](../exemple/README.md), les remplace.
 - [x] Deux dépôts, depuis le 30 décembre 2026 : `babel-app` pour le code, la présentation et les téléchargements, avec un historique neuf ; `babel` pour les fiches, où l'app les cherche déjà. Le lot 2 les déplacera dans une archive chiffrée, par A4.
@@ -227,6 +235,7 @@ Pour 10 000 fiches à 2 images, compter environ 430 Mo en AVIF contre 780 en Web
 ### A4. Passer de l'archive actuelle à la nouvelle
 - [ ] Copie complète d'abord. Conversion vers un **dépôt neuf**, puis comparaison fiche par fiche, image par image.
 - [ ] Le jeton actuel ne vise que l'ancien dépôt : guider vers un jeton limité au nouveau, en écriture.
+- [ ] Les parcours deviennent des fiches à étapes (201).
 - [ ] L'ancienne archive reste intacte et en lecture seule tant que l'utilisateur n'a pas dit le contraire.
 - [ ] Les fiches en clair restent dans l'historique de l'ancien dépôt : les effacer demande un accord à part, après au moins un mois d'usage. Elles ont déjà été rendues anonymes, donc rien ne presse.
 - [ ] Une app 0.5 ou plus ancienne demande la mise à jour et n'écrit rien.
