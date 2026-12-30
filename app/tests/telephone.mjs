@@ -95,7 +95,7 @@ try {
     sh(`input swipe ${Math.round(l * .4)} ${Math.round(h * .4)} ${Math.round(l * .65)} ${Math.round(h * .45)} 300`); await pause(500);
     if (avant.equals(milieu())) throw new Error('le modèle n’a pas bougé'); await photo('tel-3d-tourne'); return t.innerText();
   });
-  await essai('bouton retour : ferme la fenêtre, puis revient d’une page, puis quitte', async () => {
+  await essai('bouton retour : ferme la fenêtre, puis revient d’une page', async () => {
     sh('input keyevent BACK'); await p.locator('.modele').waitFor({ state: 'detached' });
     if (!(await p.evaluate(() => location.hash)).includes('support')) throw new Error('la fiche a été quittée trop tôt');
     sh('input keyevent BACK'); await p.waitForFunction(() => location.hash.includes('localsend'));
@@ -192,7 +192,10 @@ try {
     await aller(''); await p.waitForFunction(() => /blob:/.test(document.querySelector('.accueil-tete')?.style.backgroundImage)); await pause(400); await photo('tel-tour');
   });
   await essai('déconnexion', async () => { await lancer(); await aller('reglages'); await pause(300); await photo('tel-reglages'); await appuyer(p.getByRole('button', { name: 'Se déconnecter' })); await p.getByLabel('Jeton').waitFor(); await lancer(); await p.getByLabel('Jeton').waitFor(); });
-  await essai('retour depuis l’accueil : quitte l’app', async () => { sh('input keyevent BACK'); await pause(1200); if (resume().includes(PAQUET)) throw new Error('toujours au premier plan'); });
+  await essai('retour depuis l’accueil : quitte l’app', async () => {
+    // Une bulle d'aide de Samsung peut prendre la touche retour à la place de l'app : un toucher en haut de l'écran la ferme.
+    if (!sh('dumpsys window | grep mCurrentFocus').includes(PAQUET)) { sh('input tap 540 60'); await pause(800); }
+    sh('input keyevent BACK'); await pause(1200); if (resume().includes(PAQUET)) throw new Error('toujours au premier plan'); });
   const crash = sh(`logcat -d -t 3000 | grep -E "FATAL EXCEPTION|AndroidRuntime.*${PAQUET}" || true`).trim(); dire(!crash, 'aucun plantage', crash.slice(0, 200));
 } catch (e) { dire(false, 'essai interrompu', e.message); } finally {
   await appareil?.close().catch(() => {});
