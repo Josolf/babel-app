@@ -140,7 +140,9 @@ function scan([chemin]: string[]): boolean {
 async function liens(): Promise<boolean> {
   const liste = [...adresses(lireDepot(lister(), lire).catalogue, lire)], morts: string[] = [], inconnus: string[] = [];
   // Les dépôts privés de la même personne répondent « introuvable » au jeton du workflow : ils ne prouvent rien.
-  const moi = `https://github.com/${process.env.GITHUB_REPOSITORY_OWNER ?? ''}/`;
+  let origine = '';
+  try { origine = execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: racine, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { /* dossier sans dépôt en ligne */ }
+  const moi = `https://github.com/${process.env.GITHUB_REPOSITORY_OWNER ?? /github\.com[/:]([^/]+)\//.exec(origine)?.[1] ?? '?'}/`;
   const file = [...liste];
   await Promise.all(Array.from({ length: 6 }, async () => {
     for (let x = file.shift(); x; x = file.shift()) {

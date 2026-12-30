@@ -20,6 +20,7 @@ jobs:
       - run: npm ci --no-fund --no-audit --ignore-scripts
       # Secrets dans tout le code, et bibliothèque d'exemple valide.
       - run: npm run verifier
+      - run: npx tsc -p tsconfig.json --noEmit
       - run: npm test
       # L'interface se compile, types compris.
       - run: npm run build -w babel-app
