@@ -73,6 +73,7 @@ La prochaine grande étape chiffrera toute la bibliothèque, puis permettra de l
 ## Documentation
 
 - [Installer Babel](docs/INSTALLER.md), sur Windows et Android
+- [Versions](docs/VERSIONS.md) : nouveautés et défauts connus
 - [Dépannage](docs/DEPANNAGE.md)
 - [Format des fiches](docs/FORMAT.md), pour les écrire à la main ou s'en servir ailleurs
 - [Développer Babel](docs/DEVELOPPER.md) : le code, les essais, les versions

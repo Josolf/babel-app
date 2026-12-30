@@ -58,6 +58,7 @@ Sans argument, il liste ses commandes. Il sait aussi chercher les liens morts, e
 
 1. Changer `version` dans `app/src-tauri/tauri.conf.json`. Les deux apps la reprennent.
 2. Dans `app`, lancer `npm run livrer`. L'installateur et l'APK arrivent dans `app/dist-livraison`.
-3. Les essayer, puis les mettre en ligne avec `npm run livrer -- --publier`.
+3. Décrire la version dans [Versions](VERSIONS.md) : nouveautés et défauts connus. Ce texte devient celui de la Release.
+4. Essayer les deux fichiers, puis les mettre en ligne avec `npm run livrer -- --publier`.
 
 L'APK demande le JDK 17, le SDK Android 34 et une clé de signature, gardée dans le dossier `.babel` du compte Windows. Cette clé n'entre jamais dans le dépôt. Il faut en garder une copie ailleurs : sans elle, une mise à jour ne s'installe plus par-dessus l'ancienne version.

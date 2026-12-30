@@ -6,7 +6,7 @@
 
 1. Lire « L'archive », « Règles », « Sobriété », puis « Décisions ».
 2. Prendre le premier lot qui a encore des cases vides, et le faire dans l'ordre.
-3. Finir un lot : tests, mesures de sobriété, vraie app Windows, essai sur téléphone, version publiée, cases cochées ici.
+3. Finir un lot : tests, mesures de sobriété, vraie app Windows, essai sur téléphone, version publiée avec ses défauts connus dans [Versions](VERSIONS.md), cases cochées ici.
 4. Sans ligne « Prêt quand », une idée est prête quand chaque case marche sur PC et sur téléphone, avec un test, dans les budgets de sobriété.
 
 Un numéro est celui de l'idée d'origine. `14+64` : deux idées proches, faites ensemble.

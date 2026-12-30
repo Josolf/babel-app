@@ -19,12 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Scope: this license covers the original code of Atelier Proxy. It does not
-cover lib/ygocarder (adapted from YGO Carder by lauqerm, used under the terms
-stated in its README: free to fork with credit, see lib/ygocarder/UPSTREAM.md),
-nor the rendering resources downloaded by `npm run setup` (fonts, card
-templates, card back), which belong to their respective owners. Yu-Gi-Oh!
-cards, artwork and trademarks belong to Konami.
