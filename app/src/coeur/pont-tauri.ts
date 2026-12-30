@@ -1,0 +1,33 @@
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import type { Avancement, Pont } from './pont.ts';
+
+const extension = (nom: string) => nom.split('.').pop()!.toLowerCase();
+
+export const pontTauri: Pont = {
+  api: (methode, chemin, corps, cacheDabord) => invoke('api', { methode, chemin, corps: corps ?? null, cacheDabord: cacheDabord ?? false }),
+  texte: (sha, depot) => invoke('texte', { sha, depot: depot ?? null }),
+  connexion: () => invoke('connexion'),
+  connecter: (jeton, depot) => invoke('connecter', { jeton, depot: depot ?? null }),
+  creerDepot: (nom, publique) => invoke('creer_depot', { nom, public: publique }),
+  deconnecter: () => invoke('deconnecter'),
+  telecharger: (d) => invoke('telecharger', { sha256: null, taille: null, ...d }),
+  annuler: (id) => invoke('annuler', { id }),
+  montrer: (chemin) => invoke('montrer', { chemin }),
+  ouvrir: (url) => invoke('ouvrir', { url }),
+  choisirFichiers: () => invoke('choisir_fichiers'),
+  lireChoisi: (chemin) => invoke('lire_choisi', { chemin }),
+  envoyer: (d) => invoke('envoyer', d),
+  copier: (d) => invoke('copier', d),
+  exporter: (d) => invoke('exporter', d),
+  pdf: (nom) => invoke('pdf', { nom }),
+  wingetInstalles: () => invoke('winget_installes'),
+  wingetInstaller: (ids) => invoke('winget_installer', { ids }),
+  brouillons: () => invoke('brouillons'),
+  brouillonEcrire: (id, contenu) => invoke('brouillon_ecrire', { id, contenu }),
+  brouillonSupprimer: (id) => invoke('brouillon_supprimer', { id }),
+  cacheTaille: () => invoke('cache_taille'),
+  cacheVider: () => invoke('cache_vider'),
+  urlImage: (sha, nom, depot) => `http://babel.localhost/${depot ? `${depot}/` : ''}${sha}.${extension(nom)}`,
+  suivre: (f) => { const fin = listen<Avancement>('avancement', (e) => f(e.payload)); return () => { void fin.then((x) => x()); }; },
+};

@@ -1,0 +1,15 @@
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.webp binary
+*.png binary
+*.jpg binary
+*.stl binary
+*.3mf binary
+
+# Les fichiers joints sont gardés à l'octet près.
+**/fichiers/** -text
+
+# Interface embarquée et enveloppe Gradle
+*.jar binary
+*.bat text eol=crlf

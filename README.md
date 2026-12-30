@@ -1,0 +1,81 @@
+# Babel
+
+**Une bibliothèque personnelle pour tout ce qu'on veut garder et retrouver.** Une app Windows et une app Android, et des fiches rangées dans un dépôt GitHub privé, qui n'appartient qu'à toi.
+
+![L'accueil de Babel : une tour en pixel art et les rayons de la bibliothèque](docs/images/accueil.webp)
+
+La façon de remettre un PC en état, un logiciel à ne pas oublier, un objet à réimprimer, un tuto, un site, une idée : chaque chose a sa fiche, avec du texte et, selon les cas, des images, des fichiers ou un lien.
+
+| | Télécharger | |
+|---|---|---|
+| **Windows** | [Babel-Setup.exe](../../releases/latest/download/Babel-Setup.exe) | 4 Mo |
+| **Android** 10 ou plus | [Babel.apk](../../releases/latest/download/Babel.apk) | 3 Mo |
+
+Ensuite : [installer Babel et créer sa bibliothèque](docs/INSTALLER.md), en une dizaine de minutes. Ce dépôt est encore privé : pour télécharger, il faut un compte GitHub qui y a accès.
+
+## Où sont les fiches
+
+Pas ici. Ce dépôt ne contient que l'app.
+
+| Dépôt | Contenu | Qui le voit |
+|---|---|---|
+| `babel-app`, celui-ci | Le code, les téléchargements, une bibliothèque d'exemple inventée | Les personnes qui installent Babel |
+| `babel`, sur **ton** compte | Tes fiches, tes images, tes fichiers | Toi seul |
+
+Le second se crée au premier lancement. Installer Babel ne donne donc accès aux fiches de personne d'autre.
+
+## Ce que fait l'app
+
+**Retrouver.** Une recherche immédiate, sans accent et avec des fautes. Des rayons, des étiquettes, et des **parcours** qui enchaînent des fiches dans l'ordre, à cocher.
+
+**Voir.** Une galerie d'images, un guide pas à pas, les modèles 3D à faire tourner. Une fiche liée à un projet GitHub affiche son README et sa dernière version, sans rien recopier.
+
+![Une fiche de modèle 3D, avec ses images et ses fichiers](docs/images/fiche.webp)
+
+**Ajouter et modifier.** Coller une adresse GitHub ou une capture, choisir un logiciel installé, joindre des fichiers ou écrire. Le brouillon se garde tout seul. Si la même fiche a changé ailleurs, l'app montre les deux versions et n'écrase rien.
+
+**Installer.** Sur PC, les logiciels d'une fiche ou d'un parcours s'installent en un clic avec winget.
+
+![Un parcours : ce qui est déjà installé est coché](docs/images/parcours.webp)
+
+**Partager.** Une fiche devient un PDF ou un ZIP lisible par n'importe qui, sans compte. Un lien public est possible aussi, après confirmation : il copie cette fiche, et elle seule, dans un dépôt à part.
+
+**À son goût.** Quinze tours avec leurs couleurs, un décor qui suit l'heure, cinquante salles, thème sombre ou clair. [Voir les tours](docs/images/tours.webp).
+
+### Sur le téléphone
+
+Lire, chercher, ajouter et modifier les mêmes fiches. Ce qui est publié d'un côté apparaît de l'autre. Installer des logiciels, partager et faire une copie de secours restent sur le PC.
+
+![L'accueil, une fiche et sa modification sur un téléphone](docs/images/telephone.webp)
+
+## Légère
+
+| | Version 0.4.0 |
+|---|---|
+| Ouverture | Environ une demi-seconde, une fois les fiches en cache |
+| Recherche | Environ 20 ms |
+| Au repos | Presque rien : 0,16 % d'un cœur de processeur |
+| Mémoire sur Windows | Environ 230 Mo, presque tout pour le moteur web de Windows |
+
+Au démarrage, elle ne charge que la liste des fiches. Un fichier ne se télécharge que si on clique dessus.
+
+## Vie privée
+
+- **Aucun compte Babel, aucun serveur, aucune statistique.** L'app parle à GitHub, et à winget sur le PC.
+- **La clé d'accès reste sur l'appareil**, dans le Gestionnaire d'identification de Windows, ou chiffrée sur Android. Elle peut être limitée au seul dépôt des fiches.
+- **Un contrôle avant chaque publication** bloque les jetons, clés et mots de passe qu'il reconnaît, et signale les données personnelles.
+- **Les fiches ne sont pas encore chiffrées.** Le dépôt est privé, mais son contenu reste lisible par quelqu'un qui entrerait dans ton compte GitHub. En attendant, ne rien y mettre de sensible : papiers, factures, mots de passe.
+
+## La suite
+
+La prochaine grande étape chiffrera toute la bibliothèque, puis permettra de la ranger ailleurs que sur GitHub : un PC, un serveur chez soi ou un téléphone. Rien de cela n'existe encore. Le détail est dans la [feuille de route](docs/FEUILLE-DE-ROUTE.md).
+
+## Documentation
+
+- [Installer Babel](docs/INSTALLER.md), sur Windows et Android
+- [Dépannage](docs/DEPANNAGE.md)
+- [Format des fiches](docs/FORMAT.md), pour les écrire à la main ou s'en servir ailleurs
+- [Développer Babel](docs/DEVELOPPER.md) : le code, les essais, les versions
+- [Mesures](docs/MESURES.md) et [feuille de route](docs/FEUILLE-DE-ROUTE.md)
+
+Fait avec Rust, Tauri 2, React et Kotlin. Le nom vient de « La Bibliothèque de Babel », de Jorge Luis Borges.

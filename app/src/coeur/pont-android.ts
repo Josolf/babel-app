@@ -1,0 +1,39 @@
+import type { Avancement, Pont } from './pont.ts';
+
+interface Android { appeler(id: number, nom: string, donnees: string): void }
+type Retour = { bon: unknown } | { genre: string; message: string };
+
+/** Le téléphone lit, télécharge et modifie les fiches. Installer, partager et faire une copie de secours restent sur le PC. */
+export function creerPontAndroid(android: Android): Pont {
+  const attentes = new Map<number, { ok: (v: any) => void; non: (e: unknown) => void }>(), suiveurs = new Set<(a: Avancement) => void>();
+  let n = 0;
+  (window as any).__babel = {
+    rendre(id: number, r: Retour) { const a = attentes.get(id); attentes.delete(id); if ('genre' in r) a?.non(r); else a?.ok(r.bon); },
+    avancer(a: Avancement) { for (const f of suiveurs) f(a); },
+  };
+  const demander = <T>(nom: string, d: object = {}) => new Promise<T>((ok, non) => { const id = ++n; attentes.set(id, { ok, non }); android.appeler(id, nom, JSON.stringify(d)); });
+  const surPc = () => Promise.reject({ genre: 'autre', message: "Cette action se fait depuis l'app Windows." });
+  return {
+    telephone: true,
+    api: (methode, chemin, corps, cacheDabord) => demander('api', { methode, chemin, ...(corps ? { corps } : {}), cacheDabord: !!cacheDabord }),
+    texte: (sha, depot) => demander('texte', { sha, ...(depot ? { depot } : {}) }),
+    connexion: () => demander('connexion'),
+    connecter: (jeton, depot) => demander('connecter', { jeton: jeton ?? '', depot: depot ?? '' }),
+    deconnecter: () => demander('deconnecter'),
+    telecharger: (d) => demander('telecharger', d),
+    annuler: (id) => demander('annuler', { id }),
+    montrer: (chemin) => demander('montrer', { chemin }),
+    ouvrir: (url) => demander('ouvrir', { url }),
+    cacheTaille: () => demander('cacheTaille'),
+    cacheVider: () => demander('cacheVider'),
+    choisirFichiers: () => demander('choisirFichiers'),
+    lireChoisi: (chemin) => demander('lireChoisi', { chemin }),
+    envoyer: (d) => demander('envoyer', d),
+    brouillons: () => demander('brouillons'),
+    brouillonEcrire: (id, contenu) => demander('brouillonEcrire', { id, contenu: contenu as object }),
+    brouillonSupprimer: (id) => demander('brouillonSupprimer', { id }),
+    creerDepot: surPc, copier: surPc, exporter: surPc, pdf: surPc, wingetInstalles: surPc, wingetInstaller: surPc,
+    urlImage: (sha, nom, depot) => `/blob/${depot ? `${depot}/` : ''}${sha}.${nom.split('.').pop()!.toLowerCase()}`,
+    suivre: (f) => { suiveurs.add(f); return () => { suiveurs.delete(f); }; },
+  };
+}

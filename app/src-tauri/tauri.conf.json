@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Babel",
+  "version": "0.4.0",
+  "identifier": "io.github.josolf.babel",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1430",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      { "title": "Babel", "width": 1280, "height": 820, "minWidth": 420, "minHeight": 520, "dragDropEnabled": false, "theme": "Dark", "backgroundColor": "#15162b" }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' blob: data: http://babel.localhost; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://babel.localhost; object-src 'none'; base-uri 'none'; form-action 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "windows": { "nsis": { "installMode": "currentUser", "languages": ["French"] } }
+  }
+}

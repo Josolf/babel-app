@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "La fenêtre n'a accès qu'aux commandes de Babel et aux événements.",
+  "windows": ["main"],
+  "permissions": ["core:event:default", "core:app:allow-version", "core:window:allow-set-theme"]
+}

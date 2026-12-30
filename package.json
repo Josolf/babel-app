@@ -1,0 +1,26 @@
+{
+  "name": "babel",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "app"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "index": "cd exemple && node ../noyau/cli.ts index",
+    "verifier": "node noyau/cli.ts secrets && cd exemple && node ../noyau/cli.ts verifier",
+    "outil": "esbuild noyau/cli.ts --bundle --minify-syntax --platform=node --format=esm --target=node22 --outfile=dist/babel.mjs \"--banner:js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "prepare": "git config core.hooksPath .githooks || exit 0",
+    "test": "node --test \"tests/*.test.ts\""
+  },
+  "dependencies": {
+    "yaml": "^2.8.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

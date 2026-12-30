@@ -1,0 +1,352 @@
+mod cache;
+mod erreur;
+mod github;
+mod jeton;
+mod regles;
+mod systeme;
+mod transferts;
+
+use base64::Engine;
+use cache::Cache;
+use erreur::{Erreur, Res};
+use github::{erreur_statut, Github, Reponse};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
+use transferts::{Avancement, Envoye, Origine, Piece, Suivi};
+
+/// Avant la première connexion ; ensuite « <compte>/babel » par défaut.
+const DEPOT: &str = "vous/babel";
+
+#[derive(Serialize, Deserialize, Clone)]
+struct Reglages {
+    depot: String,
+    /// « jeton » (Gestionnaire d'identification) ou « gh » (session de GitHub CLI).
+    #[serde(default)]
+    origine: Option<String>,
+}
+
+struct Etat {
+    gh: Github,
+    cache: Cache,
+    reglages: Mutex<Reglages>,
+    donnees: PathBuf,
+    en_cours: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    /// Seuls les fichiers choisis dans la fenêtre d'ouverture peuvent être lus ou envoyés.
+    choisis: Mutex<HashSet<PathBuf>>,
+    /// Seuls les fichiers enregistrés par Babel peuvent être montrés dans l'Explorateur.
+    enregistres: Mutex<HashSet<PathBuf>>,
+}
+
+impl Etat {
+    fn sauver_reglages(&self) -> Res<()> {
+        std::fs::create_dir_all(&self.donnees)?;
+        std::fs::write(self.donnees.join("reglages.json"), serde_json::to_vec_pretty(&*self.reglages.lock().unwrap())?)?;
+        Ok(())
+    }
+    fn debut(&self, id: &str) -> Arc<AtomicBool> {
+        let s = Arc::new(AtomicBool::new(false));
+        self.en_cours.lock().unwrap().insert(id.into(), s.clone());
+        s
+    }
+    fn fin(&self, id: &str) { self.en_cours.lock().unwrap().remove(id); }
+}
+
+fn suivi(app: &AppHandle, id: &str) -> Suivi {
+    let (app, id, dernier) = (app.clone(), id.to_string(), Mutex::new(std::time::Instant::now() - std::time::Duration::from_secs(1)));
+    Arc::new(move |recu, total| {
+        let mut d = dernier.lock().unwrap();
+        if d.elapsed().as_millis() < 100 && Some(recu) != total { return; }
+        *d = std::time::Instant::now();
+        let _ = app.emit("avancement", Avancement { id: id.clone(), recu, total });
+    })
+}
+
+#[derive(Serialize)]
+struct Connexion { depot: String, partage: String, connecte: bool, origine: Option<String>, gh: bool }
+
+#[tauri::command]
+async fn connexion(e: State<'_, Etat>) -> Res<Connexion> {
+    let r = e.reglages.lock().unwrap().clone();
+    if e.gh.jeton.read().unwrap().is_none() {
+        let j = match r.origine.as_deref() { Some("jeton") => jeton::lire(), Some("gh") => jeton::depuis_gh().await, _ => None };
+        *e.gh.jeton.write().unwrap() = j;
+    }
+    let connecte = e.gh.jeton.read().unwrap().is_some();
+    let gh = if connecte { false } else { jeton::depuis_gh().await.is_some() };
+    Ok(Connexion { partage: e.gh.cible(true), depot: r.depot, connecte, origine: r.origine.filter(|_| connecte), gh })
+}
+
+/// `jeton` absent : reprendre la session de GitHub CLI.
+#[tauri::command]
+async fn connecter(e: State<'_, Etat>, jeton: Option<String>, depot: Option<String>) -> Res<()> {
+    let depot = depot.map(|d| d.trim().to_string()).filter(|d| !d.is_empty());
+    if depot.as_deref().is_some_and(|d| !regles::depot_valide(d)) { return Err(Erreur::new("saisie", "Le dépôt doit être de la forme proprietaire/nom.")); }
+    let (valeur, origine) = match jeton {
+        Some(j) => (j.trim().to_string(), "jeton"),
+        None => (jeton::depuis_gh().await.ok_or_else(|| Erreur::new("saisie", "GitHub CLI n'est pas connecté sur ce PC."))?, "gh"),
+    };
+    if valeur.is_empty() || !valeur.chars().all(|c| c.is_ascii_graphic()) { return Err(Erreur::new("saisie", "Ce jeton n'est pas valide.")); }
+    let ancien = e.gh.jeton.write().unwrap().replace(valeur.clone());
+    let essai = async {
+        let lire = |c: String| e.gh.requete(reqwest::Method::GET, &format!("{}/{c}", e.gh.api), "application/vnd.github+json").send();
+        let r = lire("user".into()).await?;
+        if r.status().as_u16() != 200 { return Err(erreur_statut(r.status().as_u16())); }
+        let compte = r.json::<Value>().await?["login"].as_str().unwrap_or_default().to_string();
+        let depot = depot.unwrap_or_else(|| format!("{compte}/babel"));
+        match lire(format!("repos/{depot}")).await?.status().as_u16() {
+            200 => Ok(depot),
+            404 => Err(Erreur::new("depot_absent", depot)),
+            s => Err(erreur_statut(s)),
+        }
+    }.await;
+    // Un dépôt absent n'est pas un mauvais jeton : on le garde pour pouvoir créer le dépôt.
+    let depot = match essai {
+        Ok(d) => d,
+        Err(x) => { *e.gh.jeton.write().unwrap() = if x.genre == "depot_absent" { Some(valeur) } else { ancien }; return Err(x); }
+    };
+    if origine == "jeton" { jeton::ranger(&valeur)?; } else { jeton::oublier()?; }
+    *e.gh.partage.write().unwrap() = format!("{depot}-partage");
+    let change = std::mem::replace(&mut *e.gh.depot.write().unwrap(), depot.clone()) != depot;
+    if change { e.cache.vider()?; }
+    *e.reglages.lock().unwrap() = Reglages { depot, origine: Some(origine.into()) };
+    e.sauver_reglages()
+}
+
+/// Crée un dépôt sur le compte connecté. Un jeton limité n'en a pas le droit : l'interface propose alors la page de GitHub.
+#[tauri::command]
+async fn creer_depot(e: State<'_, Etat>, nom: String, public: bool) -> Res<String> {
+    if !regles::depot_valide(&format!("a/{nom}")) { return Err(Erreur::new("saisie", "Nom de dépôt refusé.")); }
+    let description = if public { "Fiches partagées depuis Babel" } else { "Ma bibliothèque d'outils, gérée avec Babel" };
+    let corps = serde_json::json!({ "name": nom, "private": !public, "auto_init": true, "description": description });
+    let r = e.gh.requete(reqwest::Method::POST, &format!("{}/user/repos", e.gh.api), "application/vnd.github+json").json(&corps).send().await?;
+    match r.status().as_u16() {
+        201 => Ok(r.json::<Value>().await?["full_name"].as_str().unwrap_or_default().to_string()),
+        422 => Err(Erreur::new("existe", format!("Un dépôt « {nom} » existe déjà."))),
+        403 | 404 => Err(Erreur::new("refuse", "Ce jeton ne peut pas créer de dépôt.")),
+        s => Err(erreur_statut(s)),
+    }
+}
+
+#[tauri::command]
+fn deconnecter(e: State<'_, Etat>) -> Res<()> {
+    jeton::oublier()?;
+    *e.gh.jeton.write().unwrap() = None;
+    e.reglages.lock().unwrap().origine = None;
+    e.cache.vider()?;
+    e.sauver_reglages()
+}
+
+#[tauri::command]
+async fn api(e: State<'_, Etat>, methode: String, chemin: String, corps: Option<Value>, cache_dabord: Option<bool>) -> Res<Reponse> {
+    e.gh.appeler(&e.cache, &methode, &chemin, corps, cache_dabord.unwrap_or(false)).await
+}
+
+#[tauri::command]
+async fn texte(e: State<'_, Etat>, sha: String, depot: Option<String>) -> Res<String> {
+    String::from_utf8(e.gh.blob(&e.cache, depot.as_deref(), &sha).await?).map_err(|_| Erreur::autre("Ce fichier n'est pas du texte."))
+}
+
+#[tauri::command]
+async fn telecharger(app: AppHandle, e: State<'_, Etat>, id: String, origine: Origine, nom: String, sha256: Option<String>, taille: Option<u64>) -> Res<String> {
+    let dossier = app.path().download_dir().map_err(|_| Erreur::new("disque", "Dossier Téléchargements introuvable."))?;
+    let stop = e.debut(&id);
+    let r = transferts::telecharger(&e.gh, &origine, &dossier, &nom, sha256.as_deref(), taille, &stop, suivi(&app, &id)).await;
+    e.fin(&id);
+    let p = r?;
+    e.enregistres.lock().unwrap().insert(p.clone());
+    Ok(p.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn annuler(e: State<'_, Etat>, id: String) {
+    if let Some(s) = e.en_cours.lock().unwrap().get(&id) { s.store(true, Ordering::Relaxed); }
+}
+
+#[tauri::command]
+fn montrer(app: AppHandle, e: State<'_, Etat>, chemin: String) -> Res<()> {
+    let p = PathBuf::from(chemin);
+    if !e.enregistres.lock().unwrap().contains(&p) { return Err(Erreur::new("interdit", "Ce fichier ne vient pas de Babel.")); }
+    app.opener().reveal_item_in_dir(p).map_err(|x| Erreur::autre(x.to_string()))
+}
+
+#[tauri::command]
+fn ouvrir(app: AppHandle, url: String) -> Res<()> {
+    let u = reqwest::Url::parse(&url).map_err(|_| Erreur::new("interdit", "Adresse invalide."))?;
+    if u.scheme() != "https" && u.scheme() != "http" { return Err(Erreur::new("interdit", "Seules les adresses web s'ouvrent.")); }
+    app.opener().open_url(u.as_str(), None::<&str>).map_err(|x| Erreur::autre(x.to_string()))
+}
+
+#[derive(Serialize)]
+struct Choisi { chemin: String, nom: String, taille: u64 }
+
+#[tauri::command]
+async fn choisir_fichiers(app: AppHandle, e: State<'_, Etat>) -> Res<Vec<Choisi>> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog().file().set_title("Ajouter des fichiers à la fiche").pick_files(move |f| { let _ = tx.send(f); });
+    let mut v = vec![];
+    for f in rx.await.ok().flatten().unwrap_or_default() {
+        let Ok(p) = f.into_path() else { continue };
+        let taille = std::fs::metadata(&p)?.len();
+        v.push(Choisi { nom: p.file_name().unwrap_or_default().to_string_lossy().into_owned(), chemin: p.to_string_lossy().into_owned(), taille });
+        e.choisis.lock().unwrap().insert(p);
+    }
+    Ok(v)
+}
+
+fn choisi(e: &Etat, chemin: &str) -> Res<PathBuf> {
+    let p = PathBuf::from(chemin);
+    if e.choisis.lock().unwrap().contains(&p) { Ok(p) } else { Err(Erreur::new("a_rechoisir", "Ce fichier doit être choisi à nouveau.")) }
+}
+
+#[tauri::command]
+fn lire_choisi(e: State<'_, Etat>, chemin: String) -> Res<String> {
+    let p = choisi(&e, &chemin)?;
+    if std::fs::metadata(&p)?.len() > 5 * 1024 * 1024 { return Err(Erreur::new("trop_gros", "Au-delà de 5 Mo, le fichier va dans une Release.")); }
+    Ok(base64::engine::general_purpose::STANDARD.encode(std::fs::read(p)?))
+}
+
+#[tauri::command]
+async fn envoyer(app: AppHandle, e: State<'_, Etat>, id: String, release: u64, chemin: String, nom: String, partage: bool) -> Res<Envoye> {
+    let p = choisi(&e, &chemin)?;
+    let stop = e.debut(&id);
+    let r = transferts::envoyer(&e.gh, &e.gh.cible(partage), release, &p, &nom, stop, suivi(&app, &id)).await;
+    e.fin(&id);
+    r
+}
+
+/// Copie de secours ou partage : le fichier passe d'un dépôt à une Release, sans rester sur le PC.
+#[tauri::command]
+async fn copier(app: AppHandle, e: State<'_, Etat>, id: String, origine: Origine, nom: String, release: u64, partage: bool) -> Res<Envoye> {
+    let travail = e.cache.dossier().with_file_name(format!("copie-{}", github::maintenant()));
+    let stop = e.debut(&id);
+    let r = async {
+        let p = transferts::telecharger(&e.gh, &origine, &travail, "copie", None, None, &stop, suivi(&app, &id)).await?;
+        transferts::envoyer(&e.gh, &e.gh.cible(partage), release, &p, &nom, stop.clone(), suivi(&app, &id)).await
+    }.await;
+    e.fin(&id);
+    let _ = std::fs::remove_dir_all(&travail);
+    r
+}
+
+#[tauri::command]
+async fn exporter(app: AppHandle, e: State<'_, Etat>, id: String, page: String, pieces: Vec<Piece>, nom: String) -> Res<String> {
+    let dossier = app.path().download_dir().map_err(|_| Erreur::new("disque", "Dossier Téléchargements introuvable."))?;
+    let stop = e.debut(&id);
+    let r = transferts::exporter(&e.gh, &e.cache, &page, &pieces, &dossier, &nom, &stop, suivi(&app, &id)).await;
+    e.fin(&id);
+    let p = r?;
+    e.enregistres.lock().unwrap().insert(p.clone());
+    Ok(p.to_string_lossy().into_owned())
+}
+
+/// Enregistre la page affichée en PDF. L'interface ne montre alors que la fiche, mise en page pour l'impression.
+#[tauri::command]
+async fn pdf(app: AppHandle, fenetre: tauri::WebviewWindow, e: State<'_, Etat>, nom: String) -> Res<String> {
+    if !regles::nom_valide(&nom) { return Err(Erreur::new("interdit", "Nom de fichier refusé.")); }
+    let dossier = app.path().download_dir().map_err(|_| Erreur::new("disque", "Dossier Téléchargements introuvable."))?;
+    let fin = transferts::libre(&dossier, &nom);
+    systeme::imprimer(&fenetre, &fin).await?;
+    e.enregistres.lock().unwrap().insert(fin.clone());
+    Ok(fin.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+async fn winget_installes() -> Res<Vec<systeme::Paquet>> { systeme::installes().await }
+
+#[tauri::command]
+fn winget_installer(ids: Vec<String>) -> Res<()> { systeme::installer(&ids) }
+
+fn brouillon(e: &Etat, id: &str) -> Res<PathBuf> {
+    if id.is_empty() || id.len() > 80 || !id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') { return Err(Erreur::new("interdit", "Brouillon refusé.")); }
+    Ok(e.donnees.join("brouillons").join(format!("{id}.json")))
+}
+
+#[tauri::command]
+fn brouillon_ecrire(e: State<'_, Etat>, id: String, contenu: Value) -> Res<()> {
+    let p = brouillon(&e, &id)?;
+    std::fs::create_dir_all(p.parent().unwrap())?;
+    let tmp = p.with_extension("part");
+    std::fs::write(&tmp, serde_json::to_vec(&contenu)?)?;
+    std::fs::rename(tmp, p)?;
+    Ok(())
+}
+
+#[tauri::command]
+fn brouillon_supprimer(e: State<'_, Etat>, id: String) -> Res<()> {
+    match std::fs::remove_file(brouillon(&e, &id)?) {
+        Err(x) if x.kind() != std::io::ErrorKind::NotFound => Err(x.into()),
+        _ => Ok(()),
+    }
+}
+
+#[tauri::command]
+fn brouillons(e: State<'_, Etat>) -> Vec<Value> {
+    let Ok(d) = std::fs::read_dir(e.donnees.join("brouillons")) else { return vec![] };
+    d.flatten().filter(|f| f.path().extension().is_some_and(|x| x == "json")).filter_map(|f| serde_json::from_slice(&std::fs::read(f.path()).ok()?).ok()).collect()
+}
+
+#[tauri::command]
+fn cache_taille(e: State<'_, Etat>) -> u64 { e.cache.taille() }
+
+#[tauri::command]
+fn cache_vider(e: State<'_, Etat>) -> Res<()> { e.cache.vider() }
+
+/// Les images, et les modèles 3D que l'interface sait dessiner.
+fn type_servi(ext: &str) -> Option<&'static str> {
+    Some(match ext { "webp" => "image/webp", "png" => "image/png", "jpg" | "jpeg" => "image/jpeg", "gif" => "image/gif", "svg" => "image/svg+xml", "stl" | "3mf" => "application/octet-stream", _ => return None })
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(f) = app.get_webview_window("main") { let _ = f.unminimize(); let _ = f.set_focus(); }
+        }))
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            // BABEL_DONNEES : un dossier à part, pour les essais.
+            let essai = std::env::var_os("BABEL_DONNEES").map(PathBuf::from);
+            let donnees = match &essai { Some(d) => d.clone(), None => app.path().app_data_dir()? };
+            let cache = match &essai { Some(d) => d.join("cache"), None => app.path().app_cache_dir()?.join("cache") };
+            let reglages = std::fs::read(donnees.join("reglages.json")).ok().and_then(|v| serde_json::from_slice::<Reglages>(&v).ok())
+                .filter(|r| regles::depot_valide(&r.depot)).unwrap_or(Reglages { depot: DEPOT.into(), origine: None });
+            app.manage(Etat {
+                gh: Github::new(reglages.depot.clone(), "https://api.github.com", "https://uploads.github.com"),
+                cache: Cache::new(cache, cache::PLAFOND),
+                reglages: Mutex::new(reglages), donnees,
+                en_cours: Default::default(), choisis: Default::default(), enregistres: Default::default(),
+            });
+            Ok(())
+        })
+        // Les images : http://babel.localhost/<empreinte>.<extension>, ou /<proprietaire>/<depot>/<empreinte>.<extension>
+        .register_asynchronous_uri_scheme_protocol("babel", |ctx, req, rep| {
+            let app = ctx.app_handle().clone();
+            let chemin = req.uri().path().trim_start_matches('/').to_string();
+            tauri::async_runtime::spawn(async move {
+                let e = app.state::<Etat>();
+                let vide = |s: u16| tauri::http::Response::builder().status(s).body(Vec::new()).unwrap();
+                let (depot, fichier) = match chemin.rsplit_once('/') { Some((d, f)) => (Some(d), f), None => (None, chemin.as_str()) };
+                let Some((sha, mime)) = fichier.split_once('.').and_then(|(s, x)| Some((s, type_servi(x)?))) else { return rep.respond(vide(400)) };
+                rep.respond(match e.gh.blob(&e.cache, depot, sha).await {
+                    Ok(v) => tauri::http::Response::builder().header("Content-Type", mime).header("Cache-Control", "max-age=31536000, immutable").header("X-Content-Type-Options", "nosniff").header("Access-Control-Allow-Origin", "*").header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'").body(v).unwrap(),
+                    Err(_) => vide(404),
+                });
+            });
+        })
+        .invoke_handler(tauri::generate_handler![
+            connexion, connecter, creer_depot, deconnecter, pdf, api, texte, telecharger, annuler, montrer, ouvrir, choisir_fichiers, lire_choisi, envoyer, copier, exporter,
+            winget_installes, winget_installer, brouillon_ecrire, brouillon_supprimer, brouillons, cache_taille, cache_vider
+        ])
+        .run(tauri::generate_context!())
+        .expect("Babel n'a pas pu démarrer");
+}
+
+#[cfg(test)]
+mod essais;

@@ -1,0 +1,25 @@
+name: Contrôle
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: controle-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci --no-fund --no-audit --ignore-scripts
+      # Secrets dans tout le code, et bibliothèque d'exemple valide.
+      - run: npm run verifier
+      - run: npm test
+      # L'interface se compile, types compris.
+      - run: npm run build -w babel-app

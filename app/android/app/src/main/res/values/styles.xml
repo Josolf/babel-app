@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mur">#15162b</color>
+    <color name="mur_clair">#eeeef6</color>
+    <color name="fond_icone">#15162b</color>
+    <style name="Babel" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowBackground">@color/mur</item>
+        <item name="android:statusBarColor">@color/mur</item>
+        <item name="android:navigationBarColor">@color/mur</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

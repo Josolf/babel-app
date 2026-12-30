@@ -1,0 +1,3 @@
+#!/bin/sh
+# Rien ne part sur GitHub si un secret est trouvé ou si la bibliothèque d’exemple est cassée.
+npm run -s verifier || { echo "Envoi annulé : corriger ce qui est signalé ci-dessus."; exit 1; }

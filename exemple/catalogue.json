@@ -1,0 +1,454 @@
+{
+ "version": 1,
+ "entrees": [
+  {
+   "id": "detartrer-cafetiere",
+   "categorie": "procedures",
+   "titre": "Détartrer la cafetière",
+   "resume": "Une fois par trimestre, pour un café plus chaud et une machine qui dure.",
+   "etiquettes": [
+    "cuisine",
+    "entretien"
+   ],
+   "etat": "actif",
+   "source": {
+    "type": "aucune"
+   },
+   "partage": "partageable",
+   "ajoute_le": "2026-01-10",
+   "verifie_le": "2026-01-10",
+   "voir_aussi": [],
+   "images": [],
+   "fichiers": [],
+   "liens": [],
+   "manques": [
+    "captures"
+   ]
+  },
+  {
+   "id": "preparer-un-depart",
+   "categorie": "procedures",
+   "titre": "Fermer la maison avant un départ",
+   "resume": "Le tour à faire avant plusieurs jours d'absence, pièce par pièce.",
+   "etiquettes": [
+    "maison",
+    "voyage"
+   ],
+   "etat": "actif",
+   "source": {
+    "type": "aucune"
+   },
+   "partage": "prive",
+   "ajoute_le": "2026-01-12",
+   "verifie_le": "2026-01-12",
+   "voir_aussi": [],
+   "images": [],
+   "fichiers": [],
+   "liens": [],
+   "manques": [
+    "captures"
+   ]
+  },
+  {
+   "id": "noeud-de-chaise",
+   "categorie": "tutoriels",
+   "titre": "Faire un nœud de chaise",
+   "resume": "Une boucle solide, qui ne serre pas et se défait toujours.",
+   "etiquettes": [
+    "bricolage",
+    "apprendre"
+   ],
+   "etat": "actif",
+   "source": {
+    "type": "aucune"
+   },
+   "partage": "partageable",
+   "ajoute_le": "2026-01-15",
+   "verifie_le": "2026-01-15",
+   "voir_aussi": [],
+   "images": [],
+   "fichiers": [],
+   "liens": [],
+   "manques": []
+  },
+  {
+   "id": "7-zip",
+   "categorie": "logiciels",
+   "titre": "7-Zip",
+   "resume": "Ouvrir et créer des archives ZIP, 7z, RAR ou TAR.",
+   "etiquettes": [
+    "fichiers",
+    "essentiel"
+   ],
+   "etat": "actif",
+   "source": {
+    "type": "winget",
+    "id": "7zip.7zip",
+    "lien": "https://www.7-zip.org"
+   },
+   "partage": "partageable",
+   "licence": "LGPL",
+   "ajoute_le": "2026-01-20",
+   "verifie_le": "2026-01-20",
+   "voir_aussi": [],
+   "salle": "buanderie",
+   "images": [],
+   "fichiers": [],
+   "liens": [],
+   "manques": [
+    "captures"
+   ]
+  },
+  {
+   "id": "localsend",
+   "categorie": "logiciels",
+   "titre": "LocalSend",
+   "resume": "Envoyer un fichier entre deux appareils du même réseau, sans câble ni compte.",
+   "etiquettes": [
+    "fichiers",
+    "téléphone",
+    "réseau"
+   ],
+   "etat": "actif",
+   "source": {
+    "type": "winget",
+    "id": "LocalSend.LocalSend",
+    "depot": "localsend/localsend"
+   },
+   "partage": "partageable",
+   "licence": "Apache-2.0",
+   "ajoute_le": "2026-01-22",
+   "verifie_le": "2026-01-22",
+   "voir_aussi": [],
+   "images": [],
+   "fichiers": [],
+   "liens": [],
+   "manques": []
+  },
+  {
+   "id": "vlc",
+   "categorie": "logiciels",
+   "titre": "VLC",
+   "resume": "Lire presque n'importe quelle vidéo ou musique, sans rien ajouter.",
+   "etiquettes": [
+    "vidéo",
+    "musique",
+    "essentiel"
+   ],
+   "etat": "actif",
+   "source": {
+    "type": "winget",
+    "id": "VideoLAN.VLC",
+    "lien": "https://www.videolan.org/vlc/"
+   },
+   "partage": "partageable",
+   "licence": "GPL",
+   "ajoute_le": "2026-01-21",
+   "verifie_le": "2026-01-21",
+   "voir_aussi": [],
+   "images": [],
+   "fichiers": [],
+   "liens": [],
+   "manques": [
+    "captures"
+   ]
+  },
+  {
+   "id": "openstreetmap",
+   "categorie": "sites",
+   "titre": "OpenStreetMap",
+   "resume": "La carte du monde libre, précise jusqu'aux sentiers et aux fontaines.",
+   "etiquettes": [
+    "carte",
+    "voyage"
+   ],
+   "etat": "actif",
+   "source": {
+    "type": "lien",
+    "url": "https://www.openstreetmap.org"
+   },
+   "partage": "partageable",
+   "ajoute_le": "2026-02-10",
+   "verifie_le": "2026-02-10",
+   "voir_aussi": [],
+   "images": [],
+   "fichiers": [],
+   "liens": [],
+   "manques": []
+  },
+  {
+   "id": "veilleuse",
+   "categorie": "mes-outils",
+   "titre": "Veilleuse",
+   "resume": "Adoucir l’écran du PC le soir, sans y penser.",
+   "etiquettes": [
+    "windows",
+    "confort"
+   ],
+   "etat": "actif",
+   "source": {
+    "type": "github",
+    "depot": "camille/veilleuse"
+   },
+   "partage": "prive",
+   "ajoute_le": "2026-02-01",
+   "verifie_le": "2026-02-01",
+   "voir_aussi": [
+    "vlc"
+   ],
+   "images": [],
+   "fichiers": [],
+   "liens": [],
+   "manques": []
+  },
+  {
+   "id": "support-routeur",
+   "categorie": "modeles-3d",
+   "titre": "Support de routeur",
+   "resume": "Fixe une petite box ou un routeur sous le bureau, avec du double face.",
+   "etiquettes": [
+    "impression-3d",
+    "réseau",
+    "bureau"
+   ],
+   "etat": "actif",
+   "source": {
+    "type": "fichiers"
+   },
+   "partage": "partageable",
+   "ajoute_le": "2026-02-05",
+   "verifie_le": "2026-02-05",
+   "voir_aussi": [],
+   "images": [
+    {
+     "nom": "01-piece.webp",
+     "legende": "Le support, vu de trois quarts"
+    },
+    {
+     "nom": "02-dessous.webp",
+     "legende": "Le support, vu par dessous"
+    }
+   ],
+   "fichiers": [
+    {
+     "nom": "support-routeur.scad",
+     "taille": 686
+    },
+    {
+     "nom": "support-routeur.stl",
+     "taille": 10884
+    }
+   ],
+   "liens": [],
+   "manques": []
+  },
+  {
+   "id": "support-telephone",
+   "categorie": "modeles-3d",
+   "titre": "Support de téléphone",
+   "resume": "Tient un téléphone debout sur le bureau, avec la place pour le câble.",
+   "etiquettes": [
+    "impression-3d",
+    "téléphone",
+    "bureau"
+   ],
+   "etat": "actif",
+   "source": {
+    "type": "fichiers"
+   },
+   "partage": "partageable",
+   "ajoute_le": "2026-02-03",
+   "verifie_le": "2026-02-03",
+   "voir_aussi": [
+    "support-routeur"
+   ],
+   "images": [
+    {
+     "nom": "01-piece.webp",
+     "legende": "La pièce vue de trois quarts"
+    }
+   ],
+   "fichiers": [
+    {
+     "nom": "support-telephone.3mf",
+     "taille": 1265
+    },
+    {
+     "nom": "support-telephone.stl",
+     "taille": 2284
+    }
+   ],
+   "liens": [],
+   "manques": []
+  },
+  {
+   "id": "vase-torsade",
+   "categorie": "modeles-3d",
+   "titre": "Vase torsadé",
+   "resume": "Un vase à six lobes qui tourne sur lui-même, pour fleurs séchées.",
+   "etiquettes": [
+    "impression-3d",
+    "décoration"
+   ],
+   "etat": "actif",
+   "source": {
+    "type": "fichiers"
+   },
+   "partage": "partageable",
+   "ajoute_le": "2026-02-07",
+   "verifie_le": "2026-02-07",
+   "voir_aussi": [],
+   "images": [
+    {
+     "nom": "01-piece.webp",
+     "legende": "Le vase, vu de trois quarts"
+    }
+   ],
+   "fichiers": [
+    {
+     "nom": "vase-torsade.stl",
+     "taille": 936084
+    }
+   ],
+   "liens": [],
+   "manques": []
+  },
+  {
+   "id": "idees-de-sorties",
+   "categorie": "notes",
+   "titre": "Idées de sorties",
+   "resume": "Ce qu'on a envie de faire un week-end, par temps sec ou par temps de pluie.",
+   "etiquettes": [
+    "loisirs",
+    "voyage"
+   ],
+   "etat": "actif",
+   "source": {
+    "type": "aucune"
+   },
+   "partage": "prive",
+   "ajoute_le": "2026-02-12",
+   "verifie_le": "2026-02-12",
+   "voir_aussi": [],
+   "images": [],
+   "fichiers": [],
+   "liens": [],
+   "manques": []
+  },
+  {
+   "id": "rappels-de-couleurs",
+   "categorie": "ressources",
+   "titre": "Une palette pour le salon",
+   "resume": "Cinq couleurs qui vont ensemble, avec leurs codes.",
+   "etiquettes": [
+    "décoration",
+    "couleurs"
+   ],
+   "etat": "actif",
+   "source": {
+    "type": "aucune"
+   },
+   "partage": "partageable",
+   "ajoute_le": "2026-02-14",
+   "verifie_le": "2026-02-14",
+   "voir_aussi": [],
+   "images": [],
+   "fichiers": [],
+   "liens": [],
+   "manques": []
+  },
+  {
+   "id": "trier-telechargements",
+   "categorie": "scripts",
+   "titre": "Trier les téléchargements",
+   "resume": "Range le dossier Téléchargements par type de fichier, en un double-clic.",
+   "etiquettes": [
+    "windows",
+    "powershell",
+    "fichiers"
+   ],
+   "etat": "actif",
+   "source": {
+    "type": "fichiers"
+   },
+   "partage": "partageable",
+   "ajoute_le": "2026-02-16",
+   "verifie_le": "2026-02-16",
+   "voir_aussi": [],
+   "salle": "buanderie",
+   "images": [],
+   "fichiers": [
+    {
+     "nom": "trier-telechargements.ps1",
+     "taille": 705
+    }
+   ],
+   "liens": [],
+   "manques": [
+    "captures"
+   ]
+  }
+ ],
+ "parcours": [
+  {
+   "id": "pc-neuf",
+   "titre": "PC neuf",
+   "resume": "Remettre un PC en état de marche, dans le bon ordre.",
+   "etapes": [
+    {
+     "titre": "L'essentiel",
+     "fiches": [
+      "7-zip",
+      "vlc"
+     ]
+    },
+    {
+     "titre": "Le confort",
+     "fiches": [
+      "localsend",
+      "veilleuse",
+      "trier-telechargements"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "premieres-impressions-3d",
+   "titre": "Premières impressions 3D",
+   "resume": "Trois pièces, de la plus simple à la plus longue.",
+   "etapes": [
+    {
+     "titre": "Pour se lancer",
+     "fiches": [
+      "support-telephone"
+     ]
+    },
+    {
+     "titre": "Pour aller plus loin",
+     "fiches": [
+      "support-routeur",
+      "vase-torsade"
+     ]
+    }
+   ]
+  }
+ ],
+ "empreintes": {
+  "logiciels/7-zip/README.md": "7b39e71eea647b7919d37d8ad1b4e0e42dab0242",
+  "logiciels/localsend/README.md": "053882050636cb21674f49e111dd0c243f01e23e",
+  "logiciels/vlc/README.md": "237ce624e67d0508b3fd9688ed02fbdb67e4805d",
+  "mes-outils/veilleuse/README.md": "43f7b278ced2f0df163856400ee47d06f7a0ad90",
+  "modeles-3d/support-routeur/README.md": "0cd7453e2bfaf53d1d537378c71ecffd2cc55d78",
+  "modeles-3d/support-telephone/README.md": "a256bb149943cd28a529a647f794387a776597c8",
+  "modeles-3d/vase-torsade/README.md": "2af7b2e42b7a1c0d5499c262c3a83f60c88fcc24",
+  "notes/idees-de-sorties/README.md": "55a38c322db04d76c08a98bdc5fc969fbe34a1b1",
+  "parcours/pc-neuf.md": "ff9816edf7fee91711651eb84fab3c9b1431a381",
+  "parcours/premieres-impressions-3d.md": "5ebbcf2d880a5d2d4fc28565dc72dffff1ded25c",
+  "procedures/detartrer-cafetiere/README.md": "ef676756d0afc3de80f457d62f03b66b4243e274",
+  "procedures/preparer-un-depart/README.md": "fa69f9532563ee343e6d08f07bd3a63a0f4ea0ea",
+  "ressources/rappels-de-couleurs/README.md": "a9ce5a1986f06d9c42dd39d8435f1467414fa050",
+  "scripts/trier-telechargements/README.md": "d6ad8856bf75a42160fdf4015d6d79bb4d7cfa15",
+  "sites/openstreetmap/README.md": "eaeb1578af05b38be40ef36186a22a08e081532b",
+  "tutoriels/noeud-de-chaise/README.md": "cec62b015c694eb096500e84c840c6d6404be0f5"
+ }
+}

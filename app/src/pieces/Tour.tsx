@@ -1,0 +1,62 @@
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import donnees from '../images/tours/tours.json';
+import { HEURES, heureDuMoment, lireChoix, recolorer, type Heure, type Moment } from '../coeur/tours.ts';
+
+const vues = import.meta.glob<string>('../images/tours/*.png', { eager: true, import: 'default', query: '?url' });
+export const STYLES = donnees.styles as Record<string, { nom: string; aPart?: boolean; chromas: Record<string, string> }>;
+const PALETTES = donnees.palettes as Record<string, Record<string, Record<string, string>>>;
+
+export interface Tour { style: string; chroma: string }
+export const premierChroma = (style: string) => Object.keys(STYLES[style]!.chromas)[0]!;
+const lire = () => `${lireChoix(localStorage.getItem('babel.tour'), STYLES)} ${lireHeure()}`;
+function lireHeure(): Heure { const h = localStorage.getItem('babel.heure'); return h && Object.hasOwn(HEURES, h) ? h as Heure : 'auto'; }
+
+const abonnes = new Set<() => void>(), prevenir = () => abonnes.forEach((f) => f());
+const abonner = (f: () => void) => { abonnes.add(f); return () => { abonnes.delete(f); }; };
+export const poserTour = ({ style, chroma }: Tour) => { localStorage.setItem('babel.tour', `${style}/${chroma}`); prevenir(); };
+export const poserHeure = (h: Heure) => { localStorage.setItem('babel.heure', h); prevenir(); };
+
+/** Le moment de la journée, suivi tant que la page est ouverte, et relu dès qu'on revient dans l'app. */
+function useMaintenant(): Moment {
+  const [m, setM] = useState(() => heureDuMoment(new Date().getHours()));
+  useEffect(() => {
+    const voir = () => setM(heureDuMoment(new Date().getHours())), t = setInterval(voir, 30_000);
+    addEventListener('focus', voir); document.addEventListener('visibilitychange', voir);
+    return () => { clearInterval(t); removeEventListener('focus', voir); document.removeEventListener('visibilitychange', voir); };
+  }, []);
+  return m;
+}
+
+/** La tour et l'heure choisies dans les réglages. */
+export function useTour() {
+  const [choix, h] = useSyncExternalStore(abonner, lire).split(' ') as [string, Heure], [style, chroma] = choix.split('/') as [string, string], maintenant = useMaintenant();
+  return { style, chroma, heure: h, moment: h === 'auto' ? maintenant : h };
+}
+
+const faites = new Map<string, Promise<string>>();
+/** L'adresse de l'image si elle existe telle quelle, sinon la promesse de l'image recolorée. */
+function image(style: string, chroma: string, moment: Moment): string | Promise<string> {
+  if (STYLES[style]!.aPart) return vues[`../images/tours/${style}-${chroma}-${moment}.png`]!;
+  const base = vues[`../images/tours/${style}-${moment}.png`]!, echanges = PALETTES[`${style}-${moment}`]![chroma]; if (!echanges) return base;
+  const cle = `${style}/${chroma}/${moment}`; let p = faites.get(cle);
+  if (!p) { p = fetch(base).then(async (r) => URL.createObjectURL(new Blob([recolorer(new Uint8Array(await r.arrayBuffer()), echanges)], { type: 'image/png' }))).catch(() => { faites.delete(cle); return base; }); faites.set(cle, p); }
+  return p;
+}
+export function useImageTour(style: string, chroma: string, moment: Moment): string | undefined {
+  const i = image(style, chroma, moment), [prete, setPrete] = useState<{ de: Promise<string>; url: string }>();
+  useEffect(() => { let la = true; if (typeof i !== 'string') i.then((url) => { if (la) setPrete({ de: i, url }); }); return () => { la = false; }; }, [i]);
+  return typeof i === 'string' ? i : prete?.de === i ? prete.url : undefined;
+}
+
+export const VueTour = ({ style, chroma, moment, className }: Tour & { moment: Moment; className?: string }) => <img className={className} src={useImageTour(style, chroma, moment)} alt="" />;
+/** La tour choisie, en image. */
+export const MaTour = ({ className }: { className?: string }) => <VueTour {...useTour()} className={className} />;
+
+export function ChoixTour() {
+  const { style, chroma, heure, moment } = useTour();
+  return <>
+    <div className="heures" role="group" aria-label="Heure du décor"><h3>Heure du décor</h3><div className="onglets">{(Object.keys(HEURES) as Heure[]).map((h) => <button type="button" key={h} aria-pressed={heure === h} onClick={() => poserHeure(h)}>{HEURES[h]}</button>)}</div></div>
+    <fieldset className="salles tours chromas"><legend>Chroma, {STYLES[style]!.nom}</legend>{Object.entries(STYLES[style]!.chromas).map(([c, nom]) => <label key={c}><input type="radio" name="chroma" checked={chroma === c} onChange={() => poserTour({ style, chroma: c })} /><VueTour style={style} chroma={c} moment={moment} /><span>{nom}</span></label>)}</fieldset>
+    <fieldset className="salles tours styles"><legend>Tour de l'accueil</legend>{Object.entries(STYLES).map(([s, { nom }]) => <label key={s}><input type="radio" name="tour" checked={style === s} onChange={() => poserTour({ style: s, chroma: premierChroma(s) })} /><VueTour style={s} chroma={s === style ? chroma : premierChroma(s)} moment={moment} /><span>{nom}</span></label>)}</fieldset>
+  </>;
+}
