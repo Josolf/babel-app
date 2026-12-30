@@ -11,7 +11,7 @@ La façon de remettre un PC en état, un logiciel à ne pas oublier, un objet à
 | **Windows** | [Babel-Setup.exe](../../releases/latest/download/Babel-Setup.exe) | 4 Mo |
 | **Android** 10 ou plus | [Babel.apk](../../releases/latest/download/Babel.apk) | 3 Mo |
 
-Ensuite : [installer Babel et créer sa bibliothèque](docs/INSTALLER.md), en une dizaine de minutes. Ce dépôt est encore privé : pour télécharger, il faut un compte GitHub qui y a accès.
+Ensuite : [installer Babel et créer sa bibliothèque](docs/INSTALLER.md), en une dizaine de minutes.
 
 ## Où sont les fiches
 
@@ -19,7 +19,7 @@ Pas ici. Ce dépôt ne contient que l'app.
 
 | Dépôt | Contenu | Qui le voit |
 |---|---|---|
-| `babel-app`, celui-ci | Le code, les téléchargements, une bibliothèque d'exemple inventée | Les personnes qui installent Babel |
+| `babel-app`, celui-ci | Le code, les téléchargements, une bibliothèque d'exemple inventée | Tout le monde |
 | `babel`, sur **ton** compte | Tes fiches, tes images, tes fichiers | Toi seul |
 
 Le second se crée au premier lancement. Installer Babel ne donne donc accès aux fiches de personne d'autre.
@@ -77,5 +77,9 @@ La prochaine grande étape chiffrera toute la bibliothèque, puis permettra de l
 - [Format des fiches](docs/FORMAT.md), pour les écrire à la main ou s'en servir ailleurs
 - [Développer Babel](docs/DEVELOPPER.md) : le code, les essais, les versions
 - [Mesures](docs/MESURES.md) et [feuille de route](docs/FEUILLE-DE-ROUTE.md)
+
+## Licence
+
+[MIT](LICENSE) : chacun peut utiliser, modifier et redistribuer ce code, sans garantie. Les polices [Alegreya Sans](docs/licences/alegreya-sans.txt) et [Pixelify Sans](docs/licences/pixelify-sans.txt) sont sous licence SIL OFL 1.1.
 
 Fait avec Rust, Tauri 2, React et Kotlin. Le nom vient de « La Bibliothèque de Babel », de Jorge Luis Borges.

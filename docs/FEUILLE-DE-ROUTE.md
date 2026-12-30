@@ -107,7 +107,7 @@ Règle aussi importante que les fonctions : **l'app doit rester légère, rapide
 | N° | Sujet | Décision |
 |---|---|---|
 | D1 | Bobines | **Validé** : projet à part, relié à Babel. Essayer Spoolman d'abord |
-| D2 | Origine des mises à jour pour les autres personnes | **À décider.** `babel-app` ne contient aucune fiche et pourrait devenir public, avec une licence à choisir. Rien de public sans accord explicite |
+| D2 | Origine des mises à jour pour les autres personnes | **Validé** le 30 décembre 2026 : `babel-app` est public, sous licence MIT. Il ne contient aucune vraie fiche, et `babel` reste privé |
 | D3 | Factures | **Validé** : hors de Babel jusqu'au coffre (lot 4) |
 | D4 | Films | **Validé** : sans TMDB, avec Wikidata et Wikipédia |
 | D5 | Espace de partage public, contenu chiffré, pour 85 et 87 | **À décider** avant le lot 12. Il montrerait à tous qu'un partage existe, avec ses dates et son volume, jamais son contenu |
@@ -136,7 +136,7 @@ Tant que l'archive n'est pas chiffrée, rien de sensible n'entre dans Babel.
 
 ### 36. Mise à jour depuis l'app
 - [ ] Un point discret sur Réglages quand une version existe, avec ses nouveautés et **Mettre à jour**. Jamais d'installation sans clic. La vérification se coupe.
-- [ ] Windows : module de mise à jour de Tauri. Il exige une signature et accepte l'en-tête d'accès à un dépôt privé. La clé de signature va dans `~/.babel`, jamais dans le dépôt. Il demande Rust 1.94.
+- [ ] Windows : module de mise à jour de Tauri. Il exige une signature. La clé de signature va dans `~/.babel`, jamais dans le dépôt. Il demande Rust 1.94.
 - [ ] Android : télécharger l'APK, vérifier son empreinte, ouvrir l'installateur du système. Android demande une autorisation la première fois.
 - [ ] Brouillons enregistrés avant l'arrêt de l'app.
 - **Prêt quand** : 0.5.0 passe seule à 0.5.1 sur Windows et sur Android, connexion et réglages gardés, et un fichier abîmé ou mal signé est refusé.
@@ -152,7 +152,7 @@ Demandé le 30 décembre 2026. « PC neuf » occupe un gros bouton en haut de l'
 ### Séparer l'app et l'archive
 - [x] Le code, ses exemples, ses tests et ses captures ne dépendent plus d'aucune vraie fiche. Une petite bibliothèque inventée, [exemple](../exemple/README.md), les remplace.
 - [x] Deux dépôts, depuis le 30 décembre 2026 : `babel-app` pour le code, la présentation et les téléchargements, avec un historique neuf ; `babel` pour les fiches, où l'app les cherche déjà. Le lot 2 les déplacera dans une archive chiffrée, par A4.
-- [ ] Tant que `babel-app` est privé, la mise à jour (36) demande un accès en lecture à ce dépôt en plus de celui des fiches.
+- [x] `babel-app` est public : la mise à jour (36) n'a besoin d'aucun accès particulier.
 
 ### Préparer la suite
 - [ ] Mesures de sobriété automatisées, avec la 0.4.0 comme référence.
