@@ -1,4 +1,4 @@
-use crate::cache::Cache;
+use babel_moteur::cache::Cache;
 use crate::erreur::{Erreur, Res};
 use crate::regles;
 use reqwest::{header, Client, Method, RequestBuilder};
@@ -81,8 +81,8 @@ impl Github {
         if expire.is_some() { a.expire = expire; }
     }
 
-    pub async fn appeler(&self, cache: &Cache, methode: &str, chemin: &str, corps: Option<Value>, cache_dabord: bool) -> Res<Reponse> {
-        regles::autoriser(methode, chemin, &[self.cible(false), self.cible(true)], corps.as_ref())?;
+    pub async fn appeler(&self, cache: &Cache, ecriture: &[String], methode: &str, chemin: &str, corps: Option<Value>, cache_dabord: bool) -> Res<Reponse> {
+        regles::autoriser(methode, chemin, ecriture, corps.as_ref())?;
         let url = format!("{}/{chemin}", self.api);
         let m = Method::from_bytes(methode.as_bytes()).map_err(|_| Erreur::autre("demandeRefusee"))?;
         let lecture = methode == "GET";

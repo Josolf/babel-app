@@ -197,7 +197,7 @@ pub fn id_valide(s: &str) -> bool { !s.is_empty() && s.len() <= 80 && !s.starts_
 pub fn rayon_valide(s: &str) -> bool { s.len() <= 300 && s.split('/').count() <= 12 && s.split('/').all(id_valide) }
 pub fn nom_piece_valide(n: &str) -> bool {
     let Some((dossier, reste)) = n.split_once('/') else { return false };
-    matches!(dossier, "images" | "fichiers") && n.len() <= 300 && reste.split('/').all(|p| !p.is_empty() && p != "." && p != ".." && !p.chars().any(|c| c.is_control() || "\\:*?\"<>|".contains(c)))
+    matches!(dossier, "images" | "fichiers" | "secours") && n.len() <= 300 && reste.split('/').all(|p| !p.is_empty() && p != "." && p != ".." && !p.chars().any(|c| c.is_control() || "\\:*?\"<>|".contains(c)))
 }
 pub fn empreinte(octets: &[u8]) -> String { use sha2::Digest; hexa(&sha2::Sha256::digest(octets)) }
 

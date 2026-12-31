@@ -39,6 +39,18 @@ pub fn adresse_image(chemin: &str) -> Option<(Option<&str>, &str, &'static str)>
     (sha_valide(sha) && depot.is_none_or(depot_valide)).then_some((depot, sha, mime))
 }
 
+/// Une image de l'archive chiffrée : « a/<jeton>/<identifiant>/<fichier> », encodée comme une adresse. Rend l'adresse décodée et le type.
+pub fn adresse_archive(chemin: &str) -> Option<(String, &'static str)> {
+    let mut octets = vec![];
+    let mut c = chemin.strip_prefix("a/")?.bytes();
+    while let Some(b) = c.next() {
+        octets.push(if b == b'%' { u8::from_str_radix(std::str::from_utf8(&[c.next()?, c.next()?]).ok()?, 16).ok()? } else { b });
+    }
+    let a = String::from_utf8(octets).ok()?;
+    let mime = type_servi(&a.rsplit_once('.')?.1.to_ascii_lowercase())?;
+    (!a.chars().any(|c| c.is_control() || c == '\\') && !a.split('/').any(|p| p.is_empty() || p == "..")).then_some((a, mime))
+}
+
 /// Lecture : n'importe quel dépôt visible avec le jeton. Écriture : seulement l'archive et le dépôt de partage, seulement ce que Babel utilise.
 pub fn autoriser(methode: &str, chemin: &str, ecriture: &[String], corps: Option<&serde_json::Value>) -> Res<()> {
     let refus = || Erreur::new("interdit", "demandeRefusee");
@@ -95,6 +107,8 @@ mod tests {
         for l in include_str!("../../../tests/pieges/adresses.txt").lines().filter(|l| !l.starts_with('#')) {
             assert!(adresse_image(&l.replace('Ø', &sha)).is_none(), "{l}");
         }
+        assert_eq!(adresse_archive("a/Ab~1/velo/images/%C3%A9%201.webp"), Some(("Ab~1/velo/images/é 1.webp".into(), "image/webp")));
+        for l in ["a/x/y/../z.webp", "a/x/y/%2e%2e/z.webp", "a/x//z.webp", "a/x/y/z.html", "a/x/y/z", "b/x/y/z.webp", "a/x/%ff.webp", "a/x/%0a.webp", "a/x/%", "a/x/a%5Cb.webp"] { assert!(adresse_archive(l).is_none(), "{l}"); }
         assert!(adresse_image(&format!("{sha}.webp")).is_some() && adresse_image(&format!("a/b/{sha}.svg")).is_some());
     }
 

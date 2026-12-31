@@ -1,4 +1,4 @@
-mod cache;
+mod archive;
 mod erreur;
 mod github;
 mod jeton;
@@ -7,8 +7,9 @@ mod regles;
 mod systeme;
 mod transferts;
 
+use babel_moteur::api::Moteur;
+use babel_moteur::cache::{self, Cache};
 use base64::Engine;
-use cache::Cache;
 use erreur::{Erreur, Res};
 use github::{erreur_statut, Acces, Github, Reponse};
 use serde::{Deserialize, Serialize};
@@ -34,13 +35,15 @@ struct Reglages {
 }
 
 struct Etat {
-    gh: Github,
-    cache: Cache,
+    gh: Arc<Github>,
+    /// Partagé avec le moteur : un seul plafond pour les deux.
+    cache: Arc<Cache>,
+    moteur: Arc<Moteur>,
     reglages: Mutex<Reglages>,
     donnees: PathBuf,
     en_cours: Mutex<HashMap<String, Arc<AtomicBool>>>,
     /// Seuls les fichiers choisis dans la fenêtre d'ouverture peuvent être lus ou envoyés.
-    choisis: Mutex<HashSet<PathBuf>>,
+    choisis: archive::Choisis,
     /// Seuls les fichiers enregistrés par Babel peuvent être montrés dans l'Explorateur.
     enregistres: Mutex<HashSet<PathBuf>>,
 }
@@ -117,7 +120,7 @@ async fn connecter(e: State<'_, Etat>, jeton: Option<String>, depot: Option<Stri
     if origine == "jeton" { jeton::ranger(&valeur)?; } else { jeton::oublier()?; }
     *e.gh.partage.write().unwrap() = format!("{depot}-partage");
     let change = std::mem::replace(&mut *e.gh.depot.write().unwrap(), depot.clone()) != depot;
-    if change { e.cache.vider()?; }
+    if change { e.cache.vider()?; e.moteur.changer_depot(&depot); }
     *e.reglages.lock().unwrap() = Reglages { depot, origine: Some(origine.into()) };
     e.sauver_reglages()
 }
@@ -137,7 +140,9 @@ async fn creer_depot(e: State<'_, Etat>, nom: String, public: bool, description:
 }
 
 #[tauri::command]
-fn deconnecter(e: State<'_, Etat>) -> Res<()> {
+async fn deconnecter(e: State<'_, Etat>) -> Res<()> {
+    // La clé de l'archive et ses copies quittent aussi l'appareil.
+    archive::faire(&e.moteur, |m| m.appeler("fermer", &Value::Null)).await?;
     jeton::oublier()?;
     *e.gh.jeton.write().unwrap() = None;
     *e.gh.acces.write().unwrap() = Acces::default();
@@ -146,9 +151,27 @@ fn deconnecter(e: State<'_, Etat>) -> Res<()> {
     e.sauver_reglages()
 }
 
+/// Une demande au moteur de l'archive chiffrée. Le moteur refuse les noms qu'il ne connaît pas.
+#[tauri::command]
+async fn moteur(e: State<'_, Etat>, nom: String, donnees: Value) -> Res<Value> { archive::faire(&e.moteur, move |m| m.appeler(&nom, &donnees)).await }
+
+/// Garde un fichier de GitHub le temps de le ranger dans l'archive. Rend un chemin à donner au moteur.
+#[tauri::command]
+async fn recuperer(app: AppHandle, e: State<'_, Etat>, id: String, origine: Origine, nom: String) -> Res<Choisi> {
+    let travail = e.moteur.hote.travail.join("recus");
+    let stop = e.debut(&id);
+    let r = transferts::telecharger(&e.gh, &e.moteur, &origine, &travail, &nom, None, None, &stop, suivi(&app, &id)).await;
+    e.fin(&id);
+    let p = r?;
+    e.choisis.lock().unwrap().insert(p.clone());
+    Ok(Choisi { taille: std::fs::metadata(&p)?.len(), chemin: p.to_string_lossy().into_owned(), nom })
+}
+
 #[tauri::command]
 async fn api(e: State<'_, Etat>, methode: String, chemin: String, corps: Option<Value>, cache_dabord: Option<bool>) -> Res<Reponse> {
-    e.gh.appeler(&e.cache, &methode, &chemin, corps, cache_dabord.unwrap_or(false)).await
+    // Une archive chiffrée ne s'écrit que par le moteur : rien ne peut y partir en clair.
+    let ecriture = if e.moteur.archive().is_ok() { vec![e.gh.cible(true)] } else { vec![e.gh.cible(false), e.gh.cible(true)] };
+    e.gh.appeler(&e.cache, &ecriture, &methode, &chemin, corps, cache_dabord.unwrap_or(false)).await
 }
 
 #[tauri::command]
@@ -160,7 +183,7 @@ async fn texte(e: State<'_, Etat>, sha: String, depot: Option<String>) -> Res<St
 async fn telecharger(app: AppHandle, e: State<'_, Etat>, id: String, origine: Origine, nom: String, sha256: Option<String>, taille: Option<u64>) -> Res<String> {
     let dossier = app.path().download_dir().map_err(|_| Erreur::new("disque", "sansTelechargements"))?;
     let stop = e.debut(&id);
-    let r = transferts::telecharger(&e.gh, &origine, &dossier, &nom, sha256.as_deref(), taille, &stop, suivi(&app, &id)).await;
+    let r = transferts::telecharger(&e.gh, &e.moteur, &origine, &dossier, &nom, sha256.as_deref(), taille, &stop, suivi(&app, &id)).await;
     e.fin(&id);
     let p = r?;
     e.enregistres.lock().unwrap().insert(p.clone());
@@ -169,6 +192,7 @@ async fn telecharger(app: AppHandle, e: State<'_, Etat>, id: String, origine: Or
 
 #[tauri::command]
 fn annuler(e: State<'_, Etat>, id: String) {
+    e.moteur.arreter(&id);
     if let Some(s) = e.en_cours.lock().unwrap().get(&id) { s.store(true, Ordering::Relaxed); }
 }
 
@@ -243,7 +267,7 @@ async fn copier(app: AppHandle, e: State<'_, Etat>, id: String, origine: Origine
     let travail = e.cache.dossier().with_file_name(format!("copie-{}", github::maintenant()));
     let stop = e.debut(&id);
     let r = async {
-        let p = transferts::telecharger(&e.gh, &origine, &travail, "copie", None, None, &stop, suivi(&app, &id)).await?;
+        let p = transferts::telecharger(&e.gh, &e.moteur, &origine, &travail, "copie", None, None, &stop, suivi(&app, &id)).await?;
         transferts::envoyer(&e.gh, &e.gh.cible(partage), release, &p, &nom, stop.clone(), suivi(&app, &id)).await
     }.await;
     e.fin(&id);
@@ -255,7 +279,7 @@ async fn copier(app: AppHandle, e: State<'_, Etat>, id: String, origine: Origine
 async fn exporter(app: AppHandle, e: State<'_, Etat>, id: String, page: String, pieces: Vec<Piece>, nom: String) -> Res<String> {
     let dossier = app.path().download_dir().map_err(|_| Erreur::new("disque", "sansTelechargements"))?;
     let stop = e.debut(&id);
-    let r = transferts::exporter(&e.gh, &e.cache, &page, &pieces, &dossier, &nom, &stop, suivi(&app, &id)).await;
+    let r = transferts::exporter(&e.gh, &e.moteur, &e.cache, &page, &pieces, &dossier, &nom, &stop, suivi(&app, &id)).await;
     e.fin(&id);
     let p = r?;
     e.enregistres.lock().unwrap().insert(p.clone());
@@ -316,7 +340,7 @@ fn acces(e: State<'_, Etat>) -> Acces { e.gh.acces.read().unwrap().clone() }
 fn cache_taille(e: State<'_, Etat>) -> u64 { e.cache.taille() }
 
 #[tauri::command]
-fn cache_vider(e: State<'_, Etat>) -> Res<()> { e.cache.vider() }
+fn cache_vider(e: State<'_, Etat>) -> Res<()> { Ok(e.cache.vider()?) }
 
 pub fn run() {
     tauri::Builder::default()
@@ -334,30 +358,36 @@ pub fn run() {
             let reglages = std::fs::read(donnees.join("reglages.json")).ok().and_then(|v| serde_json::from_slice::<Reglages>(&v).ok())
                 .filter(|r| regles::depot_valide(&r.depot)).unwrap_or(Reglages { depot: DEPOT.into(), origine: None });
             app.manage(maj::Prete::default());
+            let gh = Arc::new(Github::new(reglages.depot.clone(), "https://api.github.com", "https://uploads.github.com"));
+            let (travail, cache, choisis) = (cache.with_file_name("travail"), Arc::new(Cache::new(cache, cache::PLAFOND)), archive::Choisis::default());
             app.manage(Etat {
-                gh: Github::new(reglages.depot.clone(), "https://api.github.com", "https://uploads.github.com"),
-                cache: Cache::new(cache, cache::PLAFOND),
-                reglages: Mutex::new(reglages), donnees,
-                en_cours: Default::default(), choisis: Default::default(), enregistres: Default::default(),
+                moteur: archive::moteur(app.handle(), gh.clone(), cache.clone(), donnees.clone(), travail, choisis.clone()),
+                gh, cache, reglages: Mutex::new(reglages), donnees,
+                en_cours: Default::default(), choisis, enregistres: Default::default(),
             });
             Ok(())
         })
         // Les images : http://babel.localhost/<empreinte>.<extension>, ou /<proprietaire>/<depot>/<empreinte>.<extension>
+        // Celles de l'archive chiffrée : /a/<jeton>/<identifiant>/<fichier>. Déchiffrées en mémoire, jamais gardées par la page.
         .register_asynchronous_uri_scheme_protocol("babel", |ctx, req, rep| {
             let app = ctx.app_handle().clone();
             let chemin = req.uri().path().trim_start_matches('/').to_string();
             tauri::async_runtime::spawn(async move {
                 let e = app.state::<Etat>();
                 let vide = |s: u16| tauri::http::Response::builder().status(s).body(Vec::new()).unwrap();
+                let servir = |v: Vec<u8>, mime: &str, garder: &str| tauri::http::Response::builder().header("Content-Type", mime).header("Cache-Control", garder).header("X-Content-Type-Options", "nosniff").header("Access-Control-Allow-Origin", "*").header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'").body(v).unwrap();
+                if let Some((adresse, mime)) = regles::adresse_archive(&chemin) {
+                    return rep.respond(archive::faire(&e.moteur, move |m| m.image(&adresse)).await.map_or_else(|_| vide(404), |v| servir(v, mime, "no-store")));
+                }
                 let Some((depot, sha, mime)) = regles::adresse_image(&chemin) else { return rep.respond(vide(400)) };
                 rep.respond(match e.gh.blob(&e.cache, depot, sha).await {
-                    Ok(v) => tauri::http::Response::builder().header("Content-Type", mime).header("Cache-Control", "max-age=31536000, immutable").header("X-Content-Type-Options", "nosniff").header("Access-Control-Allow-Origin", "*").header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'").body(v).unwrap(),
+                    Ok(v) => servir(v, mime, "max-age=31536000, immutable"),
                     Err(_) => vide(404),
                 });
             });
         })
         .invoke_handler(tauri::generate_handler![
-            connexion, connecter, creer_depot, deconnecter, pdf, api, texte, telecharger, annuler, montrer, ouvrir, choisir_fichiers, lire_choisi, lire_morceau, envoyer, copier, exporter,
+            connexion, connecter, creer_depot, deconnecter, pdf, moteur, recuperer, api, texte, telecharger, annuler, montrer, ouvrir, choisir_fichiers, lire_choisi, lire_morceau, envoyer, copier, exporter,
             winget_installes, winget_installer, brouillon_ecrire, brouillon_supprimer, brouillons, cache_taille, cache_vider, acces, maj::maj_chercher, maj::maj_telecharger, maj::maj_installer
         ])
         .run(tauri::generate_context!())

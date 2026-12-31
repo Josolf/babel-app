@@ -1,8 +1,9 @@
 //! Téléchargements et envois de fichiers, au fil de l'eau : rien de gros ne passe par la mémoire ni par l'interface.
-use crate::cache::Cache;
 use crate::erreur::{Erreur, Res};
 use crate::github::{erreur_statut, Github};
 use crate::regles;
+use babel_moteur::api::Moteur;
+use babel_moteur::cache::Cache;
 use futures_util::StreamExt;
 use reqwest::Method;
 use serde::{Deserialize, Serialize};
@@ -21,6 +22,8 @@ pub enum Origine {
     Release { depot: String, fichier: u64 },
     /// Le code source d'un dépôt, en ZIP.
     Source { depot: String },
+    /// Un fichier de l'archive chiffrée, petit ou gros.
+    Archive { id: String, jeton: String, nom: String },
 }
 
 #[derive(Serialize, Clone)]
@@ -43,8 +46,20 @@ impl Drop for Partiel {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub async fn telecharger(gh: &Github, origine: &Origine, dossier: &Path, nom: &str, attendu: Option<&str>, taille: Option<u64>, stop: &AtomicBool, suivi: Suivi) -> Res<PathBuf> {
+pub async fn telecharger(gh: &Github, moteur: &Arc<Moteur>, origine: &Origine, dossier: &Path, nom: &str, attendu: Option<&str>, taille: Option<u64>, stop: &Arc<AtomicBool>, suivi: Suivi) -> Res<PathBuf> {
     if !regles::nom_valide(nom) { return Err(Erreur::new("interdit", "nomFichierRefuse")); }
+    if let Origine::Archive { id, jeton, nom: piece } = origine {
+        tokio::fs::create_dir_all(dossier).await?;
+        let tmp = libre(dossier, &format!("{nom}.babel-part"));
+        let mut partiel = Partiel(tmp.clone(), false);
+        let (id, jeton, piece, vers, moteur) = (id.clone(), jeton.clone(), piece.clone(), tmp.clone(), moteur.clone());
+        let stop = stop.clone();
+        crate::archive::faire(&moteur, move |m| m.archive()?.enregistrer(&id, &jeton, &piece, &vers, &|n, t| { suivi(n, Some(t)); !stop.load(Ordering::Relaxed) })).await?;
+        let fin = libre(dossier, nom);
+        tokio::fs::rename(&tmp, &fin).await?;
+        partiel.1 = true;
+        return Ok(fin);
+    }
     let (url, accept) = match origine {
         Origine::Blob { sha, depot } if regles::sha_valide(sha) && depot.as_deref().is_none_or(regles::depot_valide) => (format!("{}/repos/{}/git/blobs/{sha}", gh.api, depot.clone().unwrap_or_else(|| gh.depot())), "application/vnd.github.raw+json"),
         Origine::Release { depot, fichier } if regles::depot_valide(depot) => (format!("{}/repos/{depot}/releases/assets/{fichier}", gh.api), "application/octet-stream"),
@@ -131,7 +146,7 @@ pub struct Piece { pub nom: String, pub origine: Origine, #[serde(default)] pub 
 
 /// Une fiche en ZIP : la page web, ses images et ses fichiers.
 #[allow(clippy::too_many_arguments)]
-pub async fn exporter(gh: &Github, cache: &Cache, page: &str, pieces: &[Piece], dossier: &Path, nom: &str, stop: &AtomicBool, suivi: Suivi) -> Res<PathBuf> {
+pub async fn exporter(gh: &Github, moteur: &Arc<Moteur>, cache: &Cache, page: &str, pieces: &[Piece], dossier: &Path, nom: &str, stop: &Arc<AtomicBool>, suivi: Suivi) -> Res<PathBuf> {
     if !regles::nom_valide(nom) { return Err(Erreur::new("interdit", "nomFichierRefuse")); }
     let travail = cache.dossier().with_file_name(format!("export-{}", crate::github::maintenant()));
     tokio::fs::create_dir_all(&travail).await?;
@@ -142,7 +157,7 @@ pub async fn exporter(gh: &Github, cache: &Cache, page: &str, pieces: &[Piece], 
     for (i, p) in pieces.iter().enumerate() {
         if p.nom.split('/').any(|s| !regles::nom_valide(s)) { return Err(Erreur::new("interdit", "nomFichierRefuse")); }
         let muet: Suivi = Arc::new(|_, _| {});
-        prets.push((p.nom.clone(), telecharger(gh, &p.origine, &travail, &format!("piece-{i}"), p.sha256.as_deref(), None, stop, muet).await?));
+        prets.push((p.nom.clone(), telecharger(gh, moteur, &p.origine, &travail, &format!("piece-{i}"), p.sha256.as_deref(), None, stop, muet).await?));
         suivi(i as u64 + 1, Some(pieces.len() as u64));
     }
     let fin = libre(dossier, nom);
