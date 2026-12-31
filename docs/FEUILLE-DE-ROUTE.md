@@ -84,7 +84,7 @@ Ce que cela change, à accepter :
 
 Règle aussi importante que les fonctions : **l'app doit rester légère, rapide, et ne presque rien consommer.** Une fonction qui dépasse un budget est corrigée ou retirée, pas publiée « pour voir ».
 
-| Mesure | Version 0.5.0 | Budget |
+| Mesure | Version 0.6.0 | Budget |
 |---|---|---|
 | Processeur, accueil ouvert sans rien faire | 0,12 % d'un cœur, sur 40 s | 0,2 % |
 | Processeur, décor animé, fenêtre au premier plan | | 2 % d'un cœur |
@@ -92,8 +92,8 @@ Règle aussi importante que les fonctions : **l'app doit rester légère, rapide
 | Mémoire, fenêtre ouverte | 101 Mo, sans compter ce que Windows partage entre programmes ; 232 Mo en le comptant | 260 Mo |
 | Démarrage avec cache | 0,5 s | 1 s |
 | Recherche | 66 ms sur 10 000 fiches | 100 ms |
-| Réseau au démarrage | 17 Ko pour 49 fiches | Moins de 400 Ko pour 10 000 fiches, presque rien si rien n'a changé |
-| Installateur, APK | 4,2 Mo, 2,9 Mo | 10 Mo, 8 Mo |
+| Réseau au démarrage | 379 Ko de données la première fois pour 10 000 fiches, 7 Ko ensuite | Moins de 400 Ko pour 10 000 fiches, presque rien si rien n'a changé |
+| Installateur, APK | @INST@, 5,9 Mo | 10 Mo, 8 Mo |
 | Serveur Babel, au repos | | 0 % du processeur, 20 Mo de mémoire |
 | Téléphone, app fermée | Rien ne tourne | Rien, sauf les rappels demandés |
 
@@ -149,7 +149,7 @@ Demandé le 30 décembre 2026. « PC neuf » occupe un gros bouton en haut de l'
 
 - [x] Retirer ces boutons de l'accueil, pour tous les parcours. Chacun devient une carte ordinaire, rangée dans Procédures, trouvée par la recherche et les étiquettes.
 - [x] La page garde ses étapes à cocher, l'avancement et l'installation des logiciels manquants.
-- [ ] Au lot 2, dans le nouveau format : un parcours est une fiche qui a des étapes, avec texte, images, rayon et étiquettes au choix. A4 convertit ceux qui existent, cases cochées comprises.
+- [x] Au lot 2, dans le nouveau format : un parcours est une fiche qui a des étapes, avec texte, images, rayon et étiquettes au choix. A4 convertit ceux qui existent, cases cochées comprises.
 - **Prêt quand** : rien sur l'accueil ne distingue « PC neuf » d'une autre fiche, et refaire un PC marche comme avant.
 
 ### Séparer l'app et l'archive
@@ -177,28 +177,30 @@ Constaté le 30 décembre 2026 : dépôt privé, jeton rangé dans le coffre-for
 
 ## Lot 2 : nouvelle archive chiffrée (0.6)
 
+**Fait dans la 0.6.0, le 31 décembre 2026.** Reste la conversion de la vraie archive, qui attend l'accord de l'utilisateur.
+
 Le lot le plus délicat : rien d'autre ne commence avant qu'il soit solide. Il se développe et s'essaie sur `babel-test`, jamais sur la vraie archive.
 
 ### A1. Un seul moteur pour tous
-- [ ] Chiffrement, format, lieux et conflits écrits une fois en Rust, puis utilisés par Windows, Android, le serveur et la ligne de commande. L'écrire deux fois, ce serait deux fois plus de risques de se tromper.
-- [ ] **À essayer en premier** : le faire tourner dans l'app Android, et mesurer l'APK. Il manque sur ce PC les outils de compilation d'Android pour Rust : demander avant de les télécharger. Si l'APK dépasse 8 Mo ou si l'essai échoue, une version Kotlin avec `kage`, vérifiée sur les mêmes fichiers d'essai.
+- [x] Chiffrement, format, lieux et conflits écrits une fois en Rust, puis utilisés par Windows, Android et la ligne de commande, et par le serveur au lot 3. L'écrire deux fois, ce serait deux fois plus de risques de se tromper.
+- [x] **À essayer en premier** : le faire tourner dans l'app Android, et mesurer l'APK. Résultat : 5,9 Mo pour l'APK, sous les 8 Mo prévus. La version Kotlin de secours n'est pas nécessaire.
 
 ### A2. Le format de l'archive
-- [ ] **Objets** : chaque texte, image ou fichier est compressé, puis chiffré avec `age`, un format public et répandu. Jamais de chiffrement maison.
-- [ ] **Noms** tirés d'une empreinte secrète : un même fichier n'est gardé qu'une fois, sans que le nom trahisse le contenu. Rangés dans 256 dossiers. Tailles arrondies.
-- [ ] **Catalogue** : un par grand rayon, chiffré, plus un **journal** où chaque changement ajoute une petite entrée. Le journal est fondu dans le catalogue tous les 200 changements.
-- [ ] **Publication en une fois** : on n'accepte un changement que si personne n'a écrit entre-temps. Coupure au milieu : rien n'a changé.
-- [ ] **Remplacement ou retour en arrière** par quelqu'un d'autre : chaque état est signé et numéroté, une anomalie est signalée.
-- [ ] **Recherche** : index tenu à jour à chaque changement et gardé sur l'appareil, calcul hors de l'affichage. Les longues listes n'affichent que ce qui est à l'écran.
-- [ ] Format décrit en entier dans `docs/ARCHIVE.md`, assez précisément pour écrire un autre lecteur.
-- **Prêt quand** : l'outil `age` officiel ouvre n'importe quel objet, et 10 000 fiches tiennent les budgets de sobriété.
+- [x] **Objets** : chaque texte, image ou fichier est compressé, puis chiffré avec `age`, un format public et répandu. Jamais de chiffrement maison.
+- [x] **Noms** tirés d'une empreinte secrète : un même fichier n'est gardé qu'une fois, sans que le nom trahisse le contenu. Rangés dans 256 dossiers. Tailles arrondies.
+- [x] **Catalogue** : un par grand rayon, chiffré, plus un **journal** où chaque changement ajoute une petite entrée. Le journal est fondu dans le catalogue tous les 200 changements.
+- [x] **Publication en une fois** : on n'accepte un changement que si personne n'a écrit entre-temps. Coupure au milieu : rien n'a changé.
+- [x] **Remplacement ou retour en arrière** par quelqu'un d'autre : chaque état est authentifié par la clé de l'archive et numéroté, une anomalie est signalée.
+- [x] **Recherche** : index refait à chaque ouverture et à chaque changement, hors de l'affichage. Pour 10 000 fiches, il est prêt trop vite pour qu'il soit utile de le garder sur le disque. Les longues listes n'affichent que ce qui est à l'écran.
+- [x] Format décrit en entier dans `docs/ARCHIVE.md`, assez précisément pour écrire un autre lecteur.
+- **Prêt quand** : l'outil `age` officiel ouvre n'importe quel objet, et 10 000 fiches tiennent les budgets de sobriété. *Vérifié : voir [Mesures](MESURES.md). Un [lecteur indépendant](../outils/lire-archive.mjs), écrit d'après la description seule, trouve les mêmes octets.*
 
 ### A3. Les clés
-- [ ] Une clé par lieu. Elle est elle-même enfermée pour chaque appareil, dans le coffre-fort de Windows ou d'Android. Ouvrir un lieu n'ouvre pas les autres.
-- [ ] **Phrase de secours** : 8 mots tirés au hasard par l'app, à imprimer. Pas de mot de passe choisi à la main : c'est là que les coffres se font casser.
-- [ ] La création n'est terminée qu'après avoir retapé trois mots de la phrase. Rappel tant qu'il n'existe qu'un seul moyen de rentrer.
-- [ ] **Ajouter un appareil** : QR affiché par un appareil déjà connecté, ou phrase de secours.
-- [ ] **Retirer un appareil** : nouvelle clé pour la suite, et tout rechiffrer sur demande.
+- [x] Une clé par lieu. Elle est elle-même enfermée pour chaque appareil, dans le coffre-fort de Windows ou d'Android. Ouvrir un lieu n'ouvre pas les autres.
+- [x] **Phrase de secours** : 8 mots tirés au hasard par l'app, à imprimer. Pas de mot de passe choisi à la main : c'est là que les coffres se font casser.
+- [x] La création n'est terminée qu'après avoir retapé trois mots de la phrase. Rappel tant qu'il n'existe qu'un seul moyen de rentrer.
+- [x] **Ajouter un appareil** : QR affiché par un appareil déjà connecté, ou phrase de secours.
+- [x] **Retirer un appareil** : nouvelle clé pour la suite, et tout rechiffrer sur demande.
 
 ### Stockage compact
 Mesuré le 30 décembre 2026 sur les fichiers de l'archive. Un format unique ne ferait presque rien gagner, car images, sons et vidéos sont déjà compressés. D'où un format par type de contenu.
@@ -211,42 +213,42 @@ Mesuré le 30 décembre 2026 sur les fichiers de l'archive. Un format unique ne 
 
 Pour 10 000 fiches à 2 images, compter environ 430 Mo en AVIF contre 780 en WebP. GitHub recommande de rester sous 10 Go. Le cache des appareils reste plafonné à 300 Mo, hors contenu gardé exprès.
 
-- [ ] **Images** : encodage AVIF par le moteur commun, WebP en secours. Une capture avec du texte reste en WebP si elle devient moins nette. Ne pas réencoder les images déjà là.
-- [ ] **Mailles** : sommets uniques, triangles en indices, octets rangés par plan, compressés. À l'ajout, comparer triangle par triangle ; à la moindre différence, garder l'original. Téléchargement en STL en un clic.
-- [ ] **Gros fichiers** : au-delà de 1 Mo sur GitHub, dans une Release, qui accepte 1 000 fichiers de 2 Gio. Découpés en morceaux chiffrés : une vidéo se lit sans tout télécharger. La lecture partielle d'une Release privée a été vérifiée.
-- [ ] **Petites données changeantes** (favoris, cases cochées, révisions, rappels) : dans le journal de A2. Les changements rapprochés partent ensemble, 5 secondes après le dernier.
-- [ ] Ce qui ne concerne qu'un appareil (fiches ouvertes, taille du texte, météo, IA) reste sur l'appareil.
+- [x] **Images** : encodage AVIF par le moteur commun, WebP en secours. Une capture avec du texte reste en WebP si elle devient moins nette. Ne pas réencoder les images déjà là.
+- [x] **Mailles** : sommets uniques, triangles en indices, octets rangés par plan, compressés. À l'ajout, comparer triangle par triangle ; à la moindre différence, garder l'original. Téléchargement en STL en un clic.
+- [x] **Gros fichiers** : au-delà de 1 Mo sur GitHub, dans une Release, qui accepte 1 000 fichiers de 2 Gio. Découpés en morceaux chiffrés : une vidéo se lit sans tout télécharger. La lecture partielle d'une Release privée a été vérifiée.
+- [x] **Petites données changeantes** (cases cochées et réglages partagés aujourd'hui, favoris, révisions et rappels plus tard) : dans le journal de A2. Les changements rapprochés partent ensemble, 5 secondes après le dernier.
+- [x] Ce qui ne concerne qu'un appareil (fiches ouvertes, taille du texte, météo, IA) reste sur l'appareil.
 
 ### 60. Sous-rayons
-- [ ] Autant de niveaux que voulu : `jeux/mods/minecraft/`. Un nom nouveau crée le rayon.
-- [ ] Fil « Jeux > Mods > Minecraft » en haut, menu qui se déplie, compteurs qui additionnent. Déplacer une fiche ou un rayon entier sans casser un lien : l'identifiant ne dépend pas du dossier.
-- [ ] Chercher dans un rayon cherche aussi dessous.
-- [ ] Fait avec A2, car le catalogue doit connaître les niveaux dès le départ. À l'export en clair, raccourcir les chemins trop longs pour Windows.
+- [x] Autant de niveaux que voulu : `jeux/mods/minecraft/`. Un nom nouveau crée le rayon.
+- [x] Fil « Jeux > Mods > Minecraft » en haut, menu qui se déplie, compteurs qui additionnent. Déplacer une fiche ou un rayon entier sans casser un lien : l'identifiant ne dépend pas du dossier.
+- [x] Chercher dans un rayon cherche aussi dessous.
+- [x] Fait avec A2, car le catalogue doit connaître les niveaux dès le départ. À l'export en clair, raccourcir les chemins trop longs pour Windows.
 
 ### 31. Historique d'une fiche
-- [ ] **Versions précédentes** sur la fiche : date, différences en couleur, **Revenir à cette version**. Revenir crée une nouvelle version, rien n'est perdu.
-- [ ] Afficher les 20 dernières versions, sur 30 jours au plus. Durée réglable. Le journal de A2 donne la liste sans rien stocker de plus.
-- [ ] Dossier et serveur : les versions trop vieilles sont vraiment effacées, tout seul.
-- [ ] GitHub garde les anciennes versions chiffrées dans son historique. **Alléger** repart d'un historique neuf : copie vérifiée d'abord, confirmation claire, jamais automatique.
+- [x] **Versions précédentes** sur la fiche : date, différences en couleur, **Revenir à cette version**. Revenir crée une nouvelle version, rien n'est perdu.
+- [x] Afficher les 20 dernières versions, sur 30 jours au plus. Durée réglable. Le journal de A2 donne la liste sans rien stocker de plus.
+- [x] Dossier : les versions trop vieilles sont vraiment effacées, tout seul. Le serveur s'en servira au lot 3.
+- [x] GitHub garde les anciennes versions chiffrées dans son historique. **Alléger** repart d'un historique neuf : copie vérifiée d'abord, confirmation claire, jamais automatique.
 - **Prêt quand** : une fiche avec image modifiée trois fois retrouve chacune de ses versions, sur PC et téléphone.
 
 ### 32. Corbeille
-- [ ] Supprimer garde les objets 30 jours, puis les efface. Remise en place à l'identique, sans copie en plus.
-- [ ] Une corbeille par lieu, réunies dans une page de Réglages avec le temps restant.
+- [x] Supprimer garde les objets 30 jours, puis les efface. Remise en place à l'identique, sans copie en plus.
+- [x] Une page de Réglages, avec le temps restant. Au lot 3, elle réunira celles de tous les lieux.
 - **Prêt quand** : une fiche avec images et gros fichier revient à l'identique, même si une autre a pris son nom entre-temps.
 
 ### A4. Passer de l'archive actuelle à la nouvelle
-- [ ] Copie complète d'abord. Conversion vers un **dépôt neuf**, puis comparaison fiche par fiche, image par image.
-- [ ] Le jeton actuel ne vise que l'ancien dépôt : guider vers un jeton limité au nouveau, en écriture.
-- [ ] Les parcours deviennent des fiches à étapes (201).
-- [ ] L'ancienne archive reste intacte et en lecture seule tant que l'utilisateur n'a pas dit le contraire.
+- [x] Copie complète d'abord. Conversion vers un **dépôt neuf**, puis comparaison fiche par fiche, image par image.
+- [x] Le jeton actuel ne vise que l'ancien dépôt : guider vers un jeton limité au nouveau, en écriture.
+- [x] Les parcours deviennent des fiches à étapes (201).
+- [x] L'ancienne archive reste intacte et en lecture seule tant que l'utilisateur n'a pas dit le contraire.
 - [ ] Les fiches en clair restent dans l'historique de l'ancien dépôt : les effacer demande un accord à part, après au moins un mois d'usage. Elles ont déjà été rendues anonymes, donc rien ne presse.
-- [ ] Une app 0.5 ou plus ancienne demande la mise à jour et n'écrit rien.
-- **Prêt quand** : 49 fiches sur 49 sont identiques une fois déchiffrées, sur PC et téléphone.
+- [x] Une app 0.5 ou plus ancienne demande la mise à jour et n'écrit rien.
+- **Prêt quand** : 49 fiches sur 49 sont identiques une fois déchiffrées, sur PC et téléphone. *Vérifié avec les 18 fiches de la bibliothèque d'essai. À faire sur la vraie, avec l'accord de l'utilisateur.*
 
 ### A5. Ne jamais être enfermé
-- [ ] Outil `babel` en ligne de commande, un seul fichier sans installation : lire, chercher, ajouter, vérifier, exporter.
-- [ ] **Exporter en clair**, depuis l'app ou l'outil : dossiers, `README.md`, images, fichiers, et une page `index.html` pour parcourir. Il suffit de n'importe quelle copie et de la phrase.
+- [x] Outil `babel` en ligne de commande, un seul fichier sans installation : lire, chercher, ajouter, vérifier, exporter.
+- [x] **Exporter en clair**, depuis l'app ou l'outil : dossiers, `README.md`, images, fichiers, et une page `index.html` pour parcourir. Il suffit de n'importe quelle copie et de la phrase.
 - **Prêt quand** : sur un PC sans Babel ni GitHub, une copie et la phrase redonnent toute la bibliothèque lisible.
 
 ---

@@ -28,7 +28,10 @@ if (!existsSync(join(homedir(), '.babel/keystore.properties'))) throw new Error(
 if (!existsSync(local)) writeFileSync(local, `sdk.dir=${(process.env.ANDROID_HOME ?? join(process.env.LOCALAPPDATA, 'Android/Sdk')).replaceAll('\\', '/')}\n`);
 lancer('.\\gradlew.bat assembleRelease --console=plain -q', android);
 
-const fichiers = [[join(ici, `src-tauri/target/release/bundle/nsis/Babel_${version}_x64-setup.exe`), 'Babel-Setup.exe'], [join(android, 'app/build/outputs/apk/release/app-release.apk'), 'Babel.apk']]
+lancer('cargo build --release', join(ici, '../cli'));
+const outil = join(ici, '../cli/target/release/babel.exe'), o = readFileSync(outil); if (o.includes(homedir()) || o.includes(Buffer.from(homedir(), 'utf16le'))) throw new Error('La ligne de commande contient encore un chemin personnel.');
+
+const fichiers = [[join(ici, `src-tauri/target/release/bundle/nsis/Babel_${version}_x64-setup.exe`), 'Babel-Setup.exe'], [join(android, 'app/build/outputs/apk/release/app-release.apk'), 'Babel.apk'], [outil, 'babel-cli.exe']]
   .map(([de, nom]) => { copyFileSync(de, join(sortie, nom)); return join(sortie, nom); });
 // Ce que les apps installées lisent pour savoir qu'une version existe : Windows vérifie la signature, Android l'empreinte puis la signature de l'APK.
 const en = (nom) => `https://github.com/Josolf/babel-app/releases/download/v${version}/${nom}`, [, apk] = fichiers, octets = readFileSync(apk);

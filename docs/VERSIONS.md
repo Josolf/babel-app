@@ -2,6 +2,40 @@
 
 Chaque version publiée, même imparfaite, avec ce qu'elle apporte et ses défauts connus. Une correction donne une nouvelle version, à installer par-dessus : la connexion et les réglages restent.
 
+## 0.6.0
+
+31 décembre 2026.
+
+**Nouveau**
+
+- **Bibliothèque chiffrée.** GitHub ne garde que des fichiers illisibles : ni titre, ni texte, ni image, ni nom de fichier. Toute nouvelle bibliothèque l'est d'office. Pour une bibliothèque d'avant, **Réglages**, **Passer à l'archive chiffrée** recopie tout dans un nouveau dépôt depuis le PC, compare chaque fiche et chaque image, et laisse l'ancien dépôt intact.
+- **Huit mots de secours**, à recopier sur papier à la création. Ils rouvrent tout si les appareils sont perdus.
+- **Appareils** : en ajouter un avec un QR ou un code, voir la liste, en retirer un. L'appareil retiré ne lit plus la suite.
+- **Sous-rayons**, autant de niveaux que voulu. Un rayon entier se déplace sans casser un lien.
+- **Versions précédentes** d'une fiche, avec les différences en couleur et le retour en un clic.
+- **Corbeille** : une fiche supprimée se remet en place pendant 30 jours. La durée se règle.
+- **Moins de place** : nouvelles photos en AVIF quand elles restent aussi nettes, modèles 3D rangés sans leurs répétitions et rendus au bit près.
+- **Exporter en clair** : toute la bibliothèque dans un dossier ordinaire, avec des pages à ouvrir dans un navigateur.
+- **Outil en ligne de commande**, `babel-cli.exe`, un seul fichier : lire, chercher, ajouter, vérifier, exporter. Avec une copie de la bibliothèque et les huit mots, il marche sans GitHub.
+- Le format est [décrit en entier](ARCHIVE.md), pour ne jamais dépendre de Babel.
+
+**Corrigé**
+
+- Une fiche mal formée ne fait plus disparaître toute la page.
+- Un jeton GitHub expiré se remplace sans tout recharger.
+
+**À savoir**
+
+- **Sans les huit mots et sans aucun appareil, la bibliothèque est perdue.** Personne ne peut la rouvrir, pas même l'auteur de Babel.
+- Une app 0.5 ou plus ancienne ne lit pas une bibliothèque chiffrée : elle demande la mise à jour. Mettre à jour tous ses appareils avant de convertir.
+- Après une conversion, les anciennes fiches restent lisibles dans l'ancien dépôt et son historique, tant qu'on ne le supprime pas.
+- Une bibliothèque d'avant marche toujours, sans être chiffrée, et sans sous-rayons déplaçables, versions précédentes ni corbeille.
+- Le chiffrement protège ce qui est sur GitHub, pas un appareil déverrouillé ou infecté. Il n'a pas encore été relu par quelqu'un d'extérieur.
+- **Alléger l'historique de GitHub** est refusé si une règle du dépôt interdit de le réécrire. L'app le dit.
+- La conversion, l'export en clair, le partage et la copie de secours se font depuis le PC.
+- Une photo ajoutée au téléphone met trois à quatre secondes à se compresser.
+- L'app Windows n'est pas signée auprès de Microsoft, et Google Play Protect peut ajouter sa question sur Android.
+
 ## 0.5.0
 
 31 décembre 2026.

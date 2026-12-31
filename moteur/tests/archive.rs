@@ -462,6 +462,45 @@ fn g13_outil_officiel() {
     assert!(trouve);
 }
 
+/// docs/ARCHIVE.md suffit pour écrire un autre lecteur : celui de outils/ n'a pas une ligne du moteur, et trouve les mêmes octets.
+#[test]
+fn lecteur_independant() {
+    let Ok(age) = std::env::var("BABEL_AGE") else { eprintln!("BABEL_AGE absent : essai sauté"); return };
+    let (d, pc) = (tempfile::tempdir().unwrap(), Poste::new());
+    let (a, ph) = creer(Box::new(Dossier::new(d.path())), &pc);
+    let mut stl = vec![b' '; 80]; stl.extend(40u32.to_le_bytes());
+    for t in 0..40u32 { for k in 0..12 { stl.extend(((((t / 2) * 7 + k * 3) % 11) as f32).to_le_bytes()); } stl.extend((t as u16 % 3).to_le_bytes()); }
+    let gros: Vec<u8> = (0..1_500_000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8).collect();
+    a.publier((0..40).map(|i| page(&format!("fiche-{i}"), None, &format!("Fiche {i}"), vec![])).collect(), &muet).unwrap();
+    a.menage().unwrap();
+    let f = |c: Changement, t: &str| { let Changement::Fiche { id, rayon, base, pieces, .. } = c else { unreachable!() }; Changement::Fiche { id, rayon, base, infos: json!({ "titre": t }).as_object().unwrap().clone(), texte: format!("---\ntitre: {t}\n---\n\nœuvre"), pieces } };
+    a.publier(vec![f(page("l-oeuvre-d-ete", None, "", vec![("fichiers/piece.stl", stl.clone()), ("images/01.webp", vec![7; 5000])]), "L'œuvre d'été !")], &muet).unwrap();
+    for i in 0..20 { a.publier(vec![Changement::Deplacer { id: format!("fiche-{i}"), rayon: "jeux/mods".into() }], &muet).unwrap(); }
+    a.publier(vec![Changement::Retirer { id: "fiche-39".into(), base: None }], &muet).unwrap();
+    // Un appareil retiré : la suite est écrite avec une autre clé.
+    let tel = Archive::ouvrir_phrase(Box::new(Dossier::new(d.path())), Poste::new().hote.clone(), &ph, Some("Téléphone")).unwrap();
+    let id = tel.charger(false).unwrap().appareils.last().unwrap().id.clone();
+    a.charger(false).unwrap(); a.retirer_appareil(&id).unwrap();
+    let tmp = tempfile::tempdir().unwrap(); let chemin = tmp.path().join("gros.bin"); std::fs::write(&chemin, &gros).unwrap();
+    let mut c = page("apres", None, "Après le retrait", vec![]); if let Changement::Fiche { pieces, .. } = &mut c { pieces.push(PieceVoulue { nom: "fichiers/gros.bin".into(), source: SourcePiece::Fichier(chemin) }); }
+    a.publier(vec![c], &muet).unwrap();
+    assert!(jeton(&a, "apres").ends_with("~1"));
+
+    let s = std::process::Command::new("node").arg("../outils/lire-archive.mjs").arg(d.path()).arg("--tout").env("AGE", format!("{age}/age.exe")).env("BABEL_PHRASE", &ph).output().unwrap();
+    assert!(s.status.success(), "{}", String::from_utf8_lossy(&s.stderr));
+    let lues: Vec<Value> = serde_json::from_slice(&s.stdout).unwrap();
+    let v = a.charger(false).unwrap();
+    assert_eq!(lues.len(), v.contenu.fiches.len());
+    let h = |o: &[u8]| babel_moteur::etat::empreinte(o);
+    for l in &lues {
+        let id = l["id"].as_str().unwrap(); let c = &v.contenu.fiches[id];
+        assert_eq!(l["rayon"], c.rayon); assert_eq!(l["texte"], h(texte(&a, id).as_bytes()), "{id}");
+    }
+    let de = |id: &str| lues.iter().find(|l| l["id"] == id).unwrap()["pieces"].clone();
+    assert_eq!(de("l-oeuvre-d-ete"), json!({ "fichiers/piece.stl": h(&stl), "images/01.webp": h(&[7; 5000]) }));
+    assert_eq!(de("apres"), json!({ "fichiers/gros.bin": h(&gros) }));
+}
+
 /// Tout ce qui a été confié à l'archive se relit sans elle : textes, liens, fichiers, et noms que Windows refuse.
 #[cfg(feature = "export")]
 #[test]

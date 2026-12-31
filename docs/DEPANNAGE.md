@@ -16,3 +16,8 @@
 | « au-delà de 5 Mo » | Le fichier va dans une Release : l'app s'en charge avec **Ajouter un fichier** |
 | Un secret est signalé | Le retirer. S'il a déjà été envoyé, le révoquer chez le service concerné : l'historique le garde |
 | `npm run ...` ne marche pas | Installer Node.js 22.18 ou plus (`winget install OpenJS.NodeJS.LTS`), puis `npm install` |
+| « Ces mots n'ouvrent pas cette bibliothèque » | Vérifier l'ordre des huit mots, et que l'app est reliée au bon dépôt. Accents et majuscules ne comptent pas |
+| Les quatre chiffres sont différents | Refuser, puis recommencer avec un nouveau code. Si cela se répète, quelqu'un d'autre a peut-être accès au dépôt |
+| « La bibliothèque présentée par GitHub est plus ancienne » | Quelqu'un l'a remise en arrière. N'accepter que si c'était voulu, par exemple après avoir restauré une copie |
+| L'app demande la mise à jour et n'ouvre rien | La bibliothèque a été écrite par une version plus récente de Babel : mettre à jour cet appareil |
+| « Alléger l'historique » est refusé | Une règle du dépôt GitHub l'interdit. La suspendre dans les réglages du dépôt, alléger, puis la remettre |

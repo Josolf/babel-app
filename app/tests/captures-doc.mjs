@@ -20,6 +20,10 @@ async function monter(images, l, h, espace, fichier) {
   }, [images, l, h, espace]);
   writeFileSync(join(sortie, `${fichier}.webp`), Buffer.from(b, 'base64')); await p.close();
 }
-for (const [f, a] of [['accueil', '#/'], ['connexion', '?scenario=vide#/'], ['fiche', '#/fiche/support-telephone'], ['parcours', '#/parcours/pc-neuf']]) await monter([await prendre(1280, 800, 1, a)], 1280, 800, 0, f);
-await monter([await prendre(384, 780, 1.5, '?telephone#/'), await prendre(384, 780, 1.5, '?telephone#/fiche/detartrer-cafetiere'), await prendre(384, 780, 1.5, '?telephone#/modifier/detartrer-cafetiere')], 576, 1170, 48, 'telephone');
+for (const [f, a] of [['accueil', '?scenario=chiffree#/'], ['connexion', '?scenario=vide#/'], ['fiche', '?scenario=chiffree#/fiche/support-telephone'], ['parcours', '#/parcours/pc-neuf']]) await monter([await prendre(1280, 800, 1, a)], 1280, 800, 0, f);
+{
+  const p = await nav.newPage({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark', locale: 'fr-FR' }); await p.goto(`${base}?scenario=chiffree#/appareils`); await p.getByRole('button', { name: 'Ajouter un appareil' }).click(); await p.locator('.code-montre').waitFor(); await p.waitForTimeout(600);
+  await monter([(await p.screenshot()).toString('base64')], 1280, 800, 0, 'appareils'); await p.close();
+}
+await monter([await prendre(384, 780, 1.5, '?telephone&scenario=chiffree#/'), await prendre(384, 780, 1.5, '?telephone&scenario=chiffree#/fiche/detartrer-cafetiere'), await prendre(384, 780, 1.5, '?telephone&scenario=chiffree#/modifier/detartrer-cafetiere')], 576, 1170, 48, 'telephone');
 await nav.close();
