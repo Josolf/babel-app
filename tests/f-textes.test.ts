@@ -65,6 +65,7 @@ test('textes : chaque salle, chaque tour et chaque chroma a son nom', async () =
 });
 
 test('textes : l’outil en ligne de commande a les mêmes messages', async () => {
+  // @ts-expect-error un script sans types
   const { messages } = await import('../outils/messages-cli.mjs');
   assert.equal(lire('cli/src/messages.json').replaceAll('\r', ''), messages(), 'lancer : node outils/messages-cli.mjs');
 });

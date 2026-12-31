@@ -375,7 +375,7 @@ dependencies = [
 
 [[package]]
 name = "babel"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "babel-moteur",
  "base64 0.22.1",

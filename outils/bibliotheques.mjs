@@ -8,9 +8,11 @@ const racine = join(import.meta.dirname, '..'), lire = (c) => readFileSync(join(
 const noter = (ecosystem, name, version, ou) => paquets.set(`${ecosystem}:${name}@${version}`, { package: { ecosystem, name }, version, ou });
 
 for (const [c, p] of Object.entries(JSON.parse(lire('package-lock.json')).packages)) if (c.includes('node_modules/') && p.version && !p.link) noter('npm', p.name ?? c.split('node_modules/').at(-1), p.version, p.dev ? 'fabrication' : 'app');
-// Cargo.lock cite aussi des bibliothèques pour Linux et Mac, que Babel ne contient pas : « cargo tree » garde celles de Windows.
-const arbre = execFileSync('cargo', ['tree', '--locked', '--target', 'x86_64-pc-windows-msvc', '--prefix', 'none', '--format', '{p}'], { cwd: join(racine, 'app/src-tauri'), encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] });
-for (const m of arbre.matchAll(/^(\S+) v(\S+)(?: \(\*\)| \(proc-macro\))*$/gm)) if (m[1] !== 'babel') noter('crates.io', m[1], m[2], 'app Windows');
+// Cargo.lock cite aussi des bibliothèques pour Linux et Mac, que Babel ne contient pas : « cargo tree » garde celles de chaque système.
+for (const [dossier, cible, ou] of [['app/src-tauri', 'x86_64-pc-windows-msvc', 'app Windows'], ['app/android/moteur', 'aarch64-linux-android', 'app Android'], ['cli', 'x86_64-pc-windows-msvc', 'ligne de commande']]) {
+  const arbre = execFileSync('cargo', ['tree', '--locked', '--target', cible, '--prefix', 'none', '--format', '{p}'], { cwd: join(racine, dossier), encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] });
+  for (const m of arbre.matchAll(/^(\S+) v(\S+)(?: \(\*\)| \(proc-macro\))*$/gm)) if (!paquets.has(`crates.io:${m[1]}@${m[2]}`)) noter('crates.io', m[1], m[2], ou);
+}
 const gradle = lire('app/android/build.gradle.kts'), version = (id) => new RegExp(`${id.replaceAll('.', '\\.')}"\\) version "([^"]+)"`).exec(gradle)?.[1];
 const kotlin = version('org.jetbrains.kotlin.android'), agp = version('com.android.application');
 if (!kotlin || !agp) throw new Error('Versions Android illisibles dans build.gradle.kts.');

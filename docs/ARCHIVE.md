@@ -113,7 +113,7 @@ Après 16 changements, ils deviennent un segment. Après 12 segments, tout est f
 ## Une fiche
 
 ```json
-{ "id": "velo", "jeton": "Ab3_x9Qz", "date": 1798704000, "appareil": "0a1b2c3d", "texte": "---\ntitre: …", "infos": { "titre": "…" },
+{ "id": "velo", "jeton": "<jeton>", "date": 1798704000, "appareil": "0a1b2c3d", "texte": "---\ntitre: …", "infos": { "titre": "…" },
   "pieces": [{ "nom": "images/01-vue.avif", "taille": 40210, "objet": "<40 hexadécimaux>" }],
   "avant": [{ "jeton": "…", "date": 1798700000, "appareil": "…" }] }
 ```
