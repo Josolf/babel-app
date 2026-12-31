@@ -1,0 +1,22 @@
+[package]
+name = "babel-moteur"
+version = "0.6.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.88"
+description = "Le moteur de l'archive chiffrée de Babel : format, clés, lieux et conflits."
+
+[dependencies]
+age = { version = "0.13", default-features = false, features = ["armor"] }
+zstd = { version = "0.14", default-features = false }
+hmac = "0.13"
+sha2 = "0.11"
+getrandom = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.dev.package."*"]
+opt-level = 2
