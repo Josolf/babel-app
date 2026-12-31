@@ -146,6 +146,7 @@ const LISEZMOI: &str = "# Babel\n\nCette bibliothèque est chiffrée. Elle s'ouv
 pub struct Creation { pub phrase: String, trousseau: Trousseau, secours: Identite }
 impl Creation {
     pub fn preparer() -> Self { Self { phrase: phrase::creer(), trousseau: Trousseau::creer(), secours: Identite::creer() } }
+    pub fn copie(&self) -> Self { Self { phrase: self.phrase.clone(), trousseau: self.trousseau.clone(), secours: Identite::lire(&self.secours.ecrire()).expect("déjà lue") } }
     /// Trois mots, désignés par leur rang à partir de 1, doivent être retapés.
     pub fn verifier(&self, mots: &BTreeMap<usize, String>) -> bool {
         let l: Vec<&str> = self.phrase.split(' ').collect();
@@ -371,7 +372,10 @@ impl Archive {
     fn piece_de(&self, id: &str, jeton: &str, nom: &str) -> Res<Piece> {
         self.fiche(id, jeton)?.pieces.iter().find(|p| p.nom == nom).cloned().ok_or_else(|| Erreur::new("introuvable", "introuvable"))
     }
-    fn brut(&self, p: &Piece) -> Res<Vec<u8>> { self.objet(&p.objet, |o| self.trousseau.read().unwrap().ouvrir_nomme(&p.objet, o)) }
+    fn brut(&self, p: &Piece) -> Res<Vec<u8>> {
+        let v = self.objet(&p.objet, |o| self.trousseau.read().unwrap().ouvrir_nomme(&p.objet, o))?;
+        if p.maille { crate::maille::ouvrir(&v) } else { Ok(v) }
+    }
     /// Une image ou un petit fichier.
     pub fn piece(&self, id: &str, jeton: &str, nom: &str) -> Res<Vec<u8>> {
         let p = self.piece_de(id, jeton, nom)?;
@@ -409,12 +413,15 @@ impl Archive {
     fn preparer(&self, id: &str, base: Option<&Fiche>, v: &PieceVoulue, poses: &mut Vec<String>, suivi: Suivi) -> Res<Piece> {
         if !nom_piece_valide(&v.nom) { return Err(Erreur::new("interdit", "nomFichierRefuse")); }
         let petit = |octets: &[u8], poses: &mut Vec<String>| -> Res<Piece> {
+            // Un modèle 3D se range sans ses répétitions. `taille` reste celle du fichier d'origine.
+            let maille = if v.nom.to_lowercase().ends_with(".stl") { crate::maille::ranger(octets) } else { None };
+            let (taille, octets) = (octets.len() as u64, maille.as_deref().unwrap_or(octets));
             let (nom, o) = { let t = self.trousseau.read().unwrap(); let e = t.derniere(); let nom = e.nom(octets); if base.is_some_and(|b| b.pieces.iter().any(|p| p.objet == nom)) { (nom, None) } else { let o = e.cle.chiffrer(octets)?; (nom, Some(o)) } };
             if let Some(o) = o {
                 let c = chemin_objet(&nom);
                 if !poses.contains(&c) { self.lieu.poser(&c, &o)?; let _ = self.hote.cache.ecrire(&format!("objet:{nom}"), &o); poses.push(c); }
             }
-            Ok(Piece { nom: v.nom.clone(), taille: octets.len() as u64, objet: nom, gros: None, maille: false })
+            Ok(Piece { nom: v.nom.clone(), taille, objet: nom, gros: None, maille: maille.is_some() })
         };
         match &v.source {
             SourcePiece::Garder { nom, jeton } => {
@@ -427,6 +434,11 @@ impl Archive {
             SourcePiece::Fichier(chemin) => {
                 let taille = std::fs::metadata(chemin)?.len();
                 if taille <= GROS { return petit(&std::fs::read(chemin)?, poses); }
+                // Un gros modèle devient souvent un petit fichier une fois rangé.
+                if taille <= 64 << 20 && v.nom.to_lowercase().ends_with(".stl") {
+                    let o = std::fs::read(chemin)?;
+                    if crate::maille::ranger(&o).is_some_and(|m| zstd::bulk::compress(&m, 3).is_ok_and(|z| z.len() as u64 <= GROS)) { return petit(&o, poses); }
+                }
                 let (cle, nom, tmp) = (base64(&alea::<33>()), hexa(&alea::<20>()), self.travail()?);
                 {
                     let mut s = std::io::BufWriter::new(std::fs::File::create(&tmp.0)?);
@@ -698,6 +710,61 @@ impl Archive {
         let tete = std::fs::read(self.dossier.join(TETE))?;
         let base = match vers.tete(None) { Ok(l) => l.map(|l| l.revision), Err(e) if e.code == "archiveAbsente" || e.code == "lieuInjoignable" => None, Err(e) => return Err(e) };
         match vers.publier(base.as_deref(), &[], &ajouts, &[], &tete)? { Publie::Fait(_) => Ok(total), Publie::Depasse => Err(Erreur::new("conflit", "tropDeMonde")) }
+    }
+    /// Réécrit tout avec la dernière clé : fiches, versions, corbeille, images et gros fichiers. Long, et seulement sur demande,
+    /// après avoir retiré un appareil perdu. Le ménage efface ensuite les objets d'avant.
+    pub fn rechiffrer(&self, suivi: Suivi) -> Res<Arc<Vue>> {
+        let _verrou = self.ecriture.lock().unwrap();
+        let v = self.charger(false)?;
+        self.peut_ecrire(&v)?;
+        let toutes = self.toutes(&v)?;
+        // Le même contenu garde le même nouvel objet, et chaque version son nouveau jeton.
+        let t = self.trousseau.read().unwrap().clone();
+        let jetons: HashMap<(String, String), String> = toutes.iter().map(|f| ((f.id.clone(), f.jeton.clone()), jeton(&t))).collect();
+        let pieces: BTreeMap<String, Piece> = toutes.iter().flat_map(|f| f.pieces.iter().map(|p| (p.objet.clone(), p.clone()))).collect();
+        let (pieces, fait) = (pieces.into_values().collect::<Vec<_>>(), AtomicUsize::new(0));
+        let total = pieces.len() as u64 + 1;
+        let refaites = en_parallele(&pieces, |p| {
+            let neuve = match &p.gros {
+                None => {
+                    let clair = self.objet(&p.objet, |o| t.ouvrir_nomme(&p.objet, o))?;
+                    let (nom, e) = (t.derniere().nom(&clair), t.derniere());
+                    if nom != p.objet { self.lieu.poser(&chemin_objet(&nom), &e.cle.chiffrer(&clair)?)?; }
+                    Piece { objet: nom, ..p.clone() }
+                }
+                Some(g) => {
+                    let (recu, envoi) = (self.travail()?, self.travail()?);
+                    let muet: Suivi = &|_, _| true;
+                    self.lieu.lire_gros(&p.objet, g.adresse.as_deref(), &recu.0, muet)?;
+                    let (cle, nom) = (base64(&alea::<33>()), hexa(&alea::<20>()));
+                    {
+                        let mut s = std::io::BufWriter::new(std::fs::File::create(&envoi.0)?);
+                        Cle::new(&g.cle).rechiffrer_flux(&Cle::new(&cle), std::io::BufReader::new(std::fs::File::open(&recu.0)?), p.taille, &mut s)?;
+                        std::io::Write::flush(&mut s)?;
+                    }
+                    let adresse = self.lieu.poser_gros(&nom, &envoi.0, muet)?;
+                    Piece { objet: nom, gros: Some(Gros { cle, adresse }), ..p.clone() }
+                }
+            };
+            if suivi(fait.fetch_add(1, Ordering::Relaxed) as u64 + 1, total) { Ok((p.objet.clone(), neuve)) } else { Err(Erreur::new("annule", "envoiAnnule")) }
+        })?;
+        let poses: Vec<String> = refaites.iter().filter(|(a, n)| n.gros.is_none() && &n.objet != a).map(|(_, n)| chemin_objet(&n.objet)).collect::<HashSet<_>>().into_iter().collect();
+        let refaites: HashMap<String, Piece> = refaites.into_iter().collect();
+        let mut ajouts = vec![];
+        for f in &toutes {
+            let mut n = (**f).clone();
+            n.jeton = jetons[&(f.id.clone(), f.jeton.clone())].clone();
+            n.avant = f.avant.iter().filter_map(|x| Some(Version { jeton: jetons.get(&(f.id.clone(), x.jeton.clone()))?.clone(), ..x.clone() })).collect();
+            for p in &mut n.pieces { let r = &refaites[&p.objet]; (p.objet, p.gros) = (r.objet.clone(), r.gros.clone()); }
+            self.objet_fiche(&n, &mut ajouts)?;
+        }
+        let neuve = |c: &Carte| Carte { jeton: jetons[&(c.id.clone(), c.jeton.clone())].clone(), ..c.clone() };
+        // La corbeille d'abord : une fiche en rayon qui a repris le même nom reprend ensuite sa place.
+        let mut ops: Vec<Op> = v.contenu.corbeille.values().flat_map(|r| [Op::Oublier { j: r.carte.jeton.clone() }, Op::Fiche { c: neuve(&r.carte) }, Op::Retirer { id: r.carte.id.clone(), d: r.date }]).collect();
+        ops.extend(v.contenu.fiches.values().map(|c| Op::Fiche { c: neuve(c) }));
+        let v = self.pousser(&v, Some(&v.revision), ops, &v.appareils, ajouts, vec![], poses, true)?.ok_or_else(|| Erreur::new("conflit", "tropDeMonde"))?;
+        suivi(total, total);
+        Ok(v)
     }
     /// Abandonne l'historique du lieu. L'appelant a déjà fait, avec `copier_vers`, une copie vérifiée, et demandé confirmation.
     pub fn alleger(&self) -> Res<Arc<Vue>> {

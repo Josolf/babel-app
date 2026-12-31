@@ -4,7 +4,9 @@
 pub mod chiffre;
 pub mod cles;
 pub mod erreur;
+pub mod api;
 pub mod archive;
 pub mod cache;
 pub mod etat;
 pub mod lieu;
+pub mod maille;

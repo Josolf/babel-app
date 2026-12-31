@@ -313,6 +313,54 @@ fn gros_fichiers() {
 }
 
 #[test]
+fn tout_rechiffrer() {
+    let (pc, perdu) = (Poste::new(), Poste::new());
+    let racine = pc.dir.path().join("lieu");
+    let ouvrir = || { let mut d = Dossier::new(&racine); d.repit = Duration::ZERO; Box::new(d) };
+    let (a, ph) = creer(ouvrir(), &pc);
+    let b = Archive::ouvrir_phrase(ouvrir(), perdu.hote.clone(), &ph, Some("Perdu")).unwrap();
+    let gros = pc.dir.path().join("gros.bin");
+    std::fs::write(&gros, vec![5; 1_500_000]).unwrap();
+    a.publier(vec![page("velo", None, "v1", vec![("images/i.webp", vec![1; 900])]), Changement::Fiche { id: "g".into(), rayon: "notes".into(), base: None, infos: infos("g"), texte: "g".into(), pieces: vec![PieceVoulue { nom: "fichiers/gros.bin".into(), source: SourcePiece::Fichier(gros) }] }], &muet).unwrap();
+    let j = jeton(&a, "velo");
+    a.publier(vec![page("velo", Some(&j), "v2", vec![("images/i.webp", vec![2; 900])])], &muet).unwrap();
+    a.publier(vec![Changement::Retirer { id: "velo".into(), base: None }], &muet).unwrap();
+    a.publier(vec![page("velo", None, "un autre", vec![])], &muet).unwrap();
+    let ancienne_cle = perdu.hote.coffre.lire(&format!("archive-{}", a.identifiant())).unwrap();
+    a.retirer_appareil(b.appareil()).unwrap();
+    a.rechiffrer(&muet).unwrap();
+    a.menage().unwrap();
+    // Plus un seul objet du lieu ne s'ouvre avec la clé de l'appareil perdu.
+    let secret: Value = serde_json::from_str(&ancienne_cle).unwrap();
+    let t = babel_moteur::cles::Trousseau::lire(secret["trousseau"].as_str().unwrap()).unwrap();
+    let mut n = 0;
+    for d in std::fs::read_dir(racine.join("objets")).unwrap().flatten() { for f in std::fs::read_dir(d.path()).unwrap().flatten() { n += 1; assert!(t.ouvrir(&std::fs::read(f.path()).unwrap()).is_err()); } }
+    assert!(n >= 6);
+    // Et rien n'est perdu : corbeille, versions, images, gros fichier.
+    let c = Archive::ouvrir_phrase(ouvrir(), Poste::new().hote.clone(), &ph, Some("Neuf")).unwrap();
+    assert_eq!(texte(&c, "velo"), "un autre");
+    let r = c.vue().unwrap().contenu.corbeille.keys().next().unwrap().clone();
+    c.publier(vec![Changement::Remettre { jeton: r, id: Some("retour".into()), rayon: None }], &muet).unwrap();
+    assert_eq!((texte(&c, "retour"), c.piece("retour", &jeton(&c, "retour"), "images/i.webp").unwrap()[0]), ("v2".into(), 2));
+    let r = pc.dir.path().join("r");
+    c.enregistrer("g", &jeton(&c, "g"), "fichiers/gros.bin", &r, &muet).unwrap();
+    assert!(std::fs::read(r).unwrap() == vec![5; 1_500_000]);
+}
+
+#[test]
+fn modele_3d() {
+    let (g, pc) = (FauxGithub::default(), Poste::new());
+    let (a, _) = creer(lieu(&g), &pc);
+    let mut stl = vec![b' '; 80];
+    stl.extend(500u32.to_le_bytes());
+    for i in 0..500u32 { for k in 0..12 { stl.extend((((i + k) % 90) as f32 * 0.37).to_le_bytes()); } stl.extend([0, 0]); }
+    a.publier(vec![page("objet", None, "x", vec![("fichiers/Piece.STL", stl.clone()), ("fichiers/texte.stl", b"solid x\nendsolid x\n".to_vec())])], &muet).unwrap();
+    let f = a.fiche("objet", &jeton(&a, "objet")).unwrap();
+    assert_eq!(f.pieces.iter().map(|p| (p.maille, p.taille)).collect::<Vec<_>>(), [(true, stl.len() as u64), (false, 19)]);
+    assert!(a.piece("objet", &f.jeton, "fichiers/Piece.STL").unwrap() == stl);
+}
+
+#[test]
 fn dossier_copie_et_allegement() {
     let (g, pc) = (FauxGithub::default(), Poste::new());
     let (a, ph) = creer(lieu(&g), &pc);

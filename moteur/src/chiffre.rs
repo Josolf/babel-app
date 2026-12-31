@@ -130,6 +130,16 @@ impl Cle {
         if lu != arrondi(taille) { return Err(Erreur::abime()); }
         Ok(())
     }
+    /// D'une clé à une autre, sans que le contenu passe en clair sur le disque.
+    pub fn rechiffrer_flux(&self, neuve: &Cle, objet: impl Read, taille: u64, vers: &mut dyn Write) -> Res<()> {
+        let d = age::Decryptor::new(objet).map_err(|_| Erreur::abime())?;
+        let mut r = d.decrypt(std::iter::once(&*self.identite as _)).map_err(|_| Erreur::abime())?;
+        let e = age::Encryptor::with_recipients(std::iter::once(&*neuve.recette as _)).map_err(|e| Erreur::autre("systeme").de(e))?;
+        let mut s = e.wrap_output(vers)?;
+        if std::io::copy(&mut r, &mut s).map_err(|_| Erreur::abime())? != arrondi(taille) { return Err(Erreur::abime()); }
+        s.finish()?;
+        Ok(())
+    }
     /// Un morceau d'un gros fichier. `objet` sait se déplacer : seuls les blocs utiles sont lus.
     pub fn dechiffrer_morceau(&self, objet: impl Read + Seek, taille: u64, debut: u64, longueur: u64) -> Res<Vec<u8>> {
         let d = age::Decryptor::new(objet).map_err(|_| Erreur::abime())?;
