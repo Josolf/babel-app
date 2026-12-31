@@ -1,4 +1,5 @@
-import type { Entree } from '../../../noyau/types.ts';
+import type { Entree, Vue } from '../../../noyau/types.ts';
+import { cleDeVue } from '../../../noyau/parcours.ts';
 import { infosCategorie } from '../../../noyau/categories.ts';
 import { useBabel, useImages } from '../contexte.tsx';
 import { salleDe } from '../../../noyau/salles.ts';
@@ -14,11 +15,11 @@ export function Couverture({ e }: { e: Entree }) {
 
 const ORIGINE = { github: 'GitHub', winget: 'Installable', lien: 'Site web', fichiers: 'Fichiers', aucune: 'À lire' } as const;
 
-export function Carte({ e, categorie = false }: { e: Entree; categorie?: boolean }) {
+export function Carte({ e, categorie = false }: { e: Vue; categorie?: boolean }) {
   const { etat } = useBabel();
   return (
     <li>
-      <a className="carte" href={`#/fiche/${e.id}`}>
+      <a className="carte" href={`#/${cleDeVue(e)}`}>
         <Couverture e={e} />
         <strong>{e.titre}</strong>
         <span className="carte-resume">{e.resume}</span>

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { chercher, preparer } from '../../../noyau/recherche.ts';
 import { infosCategorie, listeCategories } from '../../../noyau/categories.ts';
+import { cleDeVue, vues } from '../../../noyau/parcours.ts';
 import { salleDeCategorie } from '../../../noyau/salles.ts';
 import { useBabel } from '../contexte.tsx';
 import { Entree } from '../pieces/Decor.tsx';
@@ -9,7 +10,7 @@ import { aller, versRecherche, type Route } from '../route.ts';
 
 export function Resultats({ route }: { route: Route }) {
   const { etat } = useBabel();
-  const catalogue = etat!.catalogue, { entrees, categories } = catalogue;
+  const catalogue = etat!.catalogue, { categories } = catalogue, entrees = useMemo(() => vues(catalogue), [catalogue]);
   const index = useMemo(() => preparer(entrees, categories), [entrees, categories]);
   const q = route.q.get('q') ?? '', categorie = route.q.get('categorie') ?? '', etiquette = route.q.get('etiquette') ?? '', filtre = route.q.get('filtre') ?? '';
   const trouves = useMemo(() => chercher(index, q).filter((e) => (!categorie || e.categorie === categorie) && (!etiquette || e.etiquettes.includes(etiquette))
@@ -35,7 +36,7 @@ export function Resultats({ route }: { route: Route }) {
         <label>État <select value={filtre} onChange={(e) => changer({ filtre: e.target.value })}><option value="">En service</option><option value="a-completer">À compléter</option><option value="archive">Archivées</option></select></label>
         <div className="etiquettes">{etiquettes.map(([t]) => <button type="button" key={t} aria-pressed={t === etiquette} onClick={() => changer({ etiquette: t === etiquette ? '' : t })}>{t}</button>)}</div>
       </div>
-      {trouves.length ? <ul className="cartes">{trouves.map((e) => <Carte key={e.id} e={e} categorie={!categorie} />)}</ul>
+      {trouves.length ? <ul className="cartes">{trouves.map((e) => <Carte key={cleDeVue(e)} e={e} categorie={!categorie} />)}</ul>
         : <div className="vide"><p>Aucune fiche ne correspond.</p>{(categorie || etiquette || filtre) && <button type="button" className="bouton" onClick={() => changer({ categorie: '', etiquette: '', filtre: '' })}>Retirer les filtres</button>} <a className="bouton" href={`#/nouveau?titre=${encodeURIComponent(q)}`}>Ajouter une fiche</a></div>}
     </main>
   );

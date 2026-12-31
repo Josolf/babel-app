@@ -1,20 +1,19 @@
-import { CircleDashed, Library, Route } from 'lucide-react';
+import { CircleDashed, Library } from 'lucide-react';
 import { useMemo } from 'react';
 import { infosCategorie, listeCategories } from '../../../noyau/categories.ts';
+import { cleDeVue, vues } from '../../../noyau/parcours.ts';
 import { useBabel } from '../contexte.tsx';
 import { Carte } from '../pieces/Carte.tsx';
 import { Icone } from '../pieces/Icone.tsx';
 import { MaTour, useImageTour, useTour } from '../pieces/Tour.tsx';
 import { versRecherche } from '../route.ts';
-import { useCoches } from './Parcours.tsx';
 
 const PAR_RAYON = 12;
 
 export function Accueil() {
   const { etat } = useBabel();
   const c = etat!.catalogue;
-  const visibles = useMemo(() => c.entrees.filter((e) => e.etat !== 'archive'), [c]);
-  const [coches] = useCoches();
+  const visibles = useMemo(() => vues(c).filter((e) => e.etat !== 'archive'), [c]);
   const { style, chroma, moment } = useTour(), tour = useImageTour(style, chroma, moment);
   const incompletes = visibles.filter((e) => e.manques.length).length;
   const rayons = listeCategories(c).map((cat) => ({ cat, fiches: visibles.filter((e) => e.categorie === cat) })).filter((r) => r.fiches.length);
@@ -33,10 +32,6 @@ export function Accueil() {
     <section className="accueil-tete" style={{ backgroundImage: tour && `url(${tour})` }}>
       <h1>Ma bibliothèque</h1>
       <p>{visibles.length} fiches pour garder et retrouver tout ce qui m'est utile.</p>
-      {c.parcours.length > 0 && <nav className="parcours-liens" aria-label="Parcours">{c.parcours.map((p) => {
-        const f = p.etapes.flatMap((e) => e.fiches), faites = f.filter((id) => coches[`${p.id}/${id}`]).length;
-        return <a key={p.id} href={`#/parcours/${p.id}`}><Route aria-hidden="true" />{p.titre}<span>{faites ? `${faites} sur ${f.length}` : `${f.length} étapes`}</span></a>;
-      })}</nav>}
     </section>
     <div className="accueil">
       <nav className="menu" aria-label="Rayons">
@@ -50,7 +45,7 @@ export function Accueil() {
         {rayons.map(({ cat, fiches }) => (
           <section key={cat}>
             <header><Icone de={cat} /><h2>{infosCategorie(cat, c).nom}</h2><p>{infosCategorie(cat, c).phrase}</p>{fiches.length > PAR_RAYON && <a href={`#/${versRecherche({ categorie: cat })}`}>Voir les {fiches.length}</a>}</header>
-            <ul className="cartes">{fiches.slice(0, PAR_RAYON).map((e) => <Carte key={e.id} e={e} />)}</ul>
+            <ul className="cartes">{fiches.slice(0, PAR_RAYON).map((e) => <Carte key={cleDeVue(e)} e={e} />)}</ul>
           </section>
         ))}
         {aRemplir.length > 0 && <section>

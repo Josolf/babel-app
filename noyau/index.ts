@@ -4,7 +4,7 @@ import { infosCategorie, listeCategories, peutEtreCategorie } from './categories
 export const DEBUT = '<!-- index:debut -->', FIN = '<!-- index:fin -->';
 
 const alphabetique = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
-const parTitre = <T extends { titre: string; id: string }>(a: T, b: T) => alphabetique.compare(a.titre, b.titre) || (a.id < b.id ? -1 : 1);
+export const parTitre = <T extends { titre: string; id: string }>(a: T, b: T) => alphabetique.compare(a.titre, b.titre) || (a.id < b.id ? -1 : 1);
 
 export function ranger(catalogue: Catalogue): Catalogue {
   const ordre = listeCategories(catalogue), declarees = Object.entries(catalogue.categories ?? {}).sort(([a], [b]) => (a < b ? -1 : 1));

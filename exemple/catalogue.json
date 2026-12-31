@@ -394,6 +394,10 @@
    "id": "pc-neuf",
    "titre": "PC neuf",
    "resume": "Remettre un PC en état de marche, dans le bon ordre.",
+   "etiquettes": [
+    "windows",
+    "installation"
+   ],
    "etapes": [
     {
      "titre": "L'essentiel",
@@ -416,6 +420,9 @@
    "id": "premieres-impressions-3d",
    "titre": "Premières impressions 3D",
    "resume": "Trois pièces, de la plus simple à la plus longue.",
+   "etiquettes": [
+    "impression-3d"
+   ],
    "etapes": [
     {
      "titre": "Pour se lancer",
@@ -442,8 +449,8 @@
   "modeles-3d/support-telephone/README.md": "a256bb149943cd28a529a647f794387a776597c8",
   "modeles-3d/vase-torsade/README.md": "2af7b2e42b7a1c0d5499c262c3a83f60c88fcc24",
   "notes/idees-de-sorties/README.md": "55a38c322db04d76c08a98bdc5fc969fbe34a1b1",
-  "parcours/pc-neuf.md": "ff9816edf7fee91711651eb84fab3c9b1431a381",
-  "parcours/premieres-impressions-3d.md": "5ebbcf2d880a5d2d4fc28565dc72dffff1ded25c",
+  "parcours/pc-neuf.md": "10214a2e6784e516ade971ec58196767a919027f",
+  "parcours/premieres-impressions-3d.md": "66775a9964ac96dd168196747458e32e0754b15a",
   "procedures/detartrer-cafetiere/README.md": "ef676756d0afc3de80f457d62f03b66b4243e274",
   "procedures/preparer-un-depart/README.md": "fa69f9532563ee343e6d08f07bd3a63a0f4ea0ea",
   "ressources/rappels-de-couleurs/README.md": "a9ce5a1986f06d9c42dd39d8435f1467414fa050",

@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import donnees from '../images/tours/tours.json';
-import { HEURES, heureDuMoment, lireChoix, recolorer, type Heure, type Moment } from '../coeur/tours.ts';
+import { avantChangement, HEURES, heureDuMoment, lireChoix, recolorer, type Heure, type Moment } from '../coeur/tours.ts';
 
 const vues = import.meta.glob<string>('../images/tours/*.png', { eager: true, import: 'default', query: '?url' });
 export const STYLES = donnees.styles as Record<string, { nom: string; aPart?: boolean; chromas: Record<string, string> }>;
@@ -20,9 +20,12 @@ export const poserHeure = (h: Heure) => { localStorage.setItem('babel.heure', h)
 function useMaintenant(): Moment {
   const [m, setM] = useState(() => heureDuMoment(new Date().getHours()));
   useEffect(() => {
-    const voir = () => setM(heureDuMoment(new Date().getHours())), t = setInterval(voir, 30_000);
+    let t = 0;
+    // Un seul réveil, au prochain changement. Au retour d'une veille, « focus » remet tout à l'heure.
+    const voir = () => { const d = new Date(); setM(heureDuMoment(d.getHours())); clearTimeout(t); t = window.setTimeout(voir, avantChangement(d) + 50); };
+    voir();
     addEventListener('focus', voir); document.addEventListener('visibilitychange', voir);
-    return () => { clearInterval(t); removeEventListener('focus', voir); document.removeEventListener('visibilitychange', voir); };
+    return () => { clearTimeout(t); removeEventListener('focus', voir); document.removeEventListener('visibilitychange', voir); };
   }, []);
   return m;
 }

@@ -6,6 +6,12 @@ export type Moment = Exclude<Heure, 'auto'>;
 /** Aube de 6 h à 9 h, jour jusqu'à 18 h, soir jusqu'à 21 h, puis nuit. */
 export const heureDuMoment = (h: number): Moment => (h < 6 || h >= 21 ? 'nuit' : h < 9 ? 'aube' : h < 18 ? 'jour' : 'soir');
 
+/** Dans combien de millisecondes le décor changera : à 6 h, 9 h, 18 h ou 21 h. */
+export function avantChangement(d: Date): number {
+  const h = [6, 9, 18, 21, 30].find((x) => x > d.getHours())!;
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h).getTime() - d.getTime();
+}
+
 /** Le choix enregistré, « style/chroma ». Jusqu'à la 0.3.0, seul le chroma du Château était gardé. Sans choix valable : le premier style. */
 export function lireChoix(garde: string | null, styles: Record<string, { aPart?: boolean; chromas: Record<string, string> }>): string {
   const ancien = Object.keys(styles).find((s) => styles[s]!.aPart), [s, c] = (garde?.includes('/') ? garde : `${ancien}/${garde}`).split('/') as [string, string];

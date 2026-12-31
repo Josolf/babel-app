@@ -1,0 +1,20 @@
+{
+ "premier": 1459,
+ "reseauPremier": 135.6,
+ "demarrage": 483,
+ "reseau": 6.06,
+ "repos": 0.15,
+ "memoire": 102.63,
+ "cachee": 0.27,
+ "memoireCachee": 98.75,
+ "reseauRepos": 28.58,
+ "recherche": 66.17,
+ "installateur": 4.22,
+ "apk": 2.87,
+ "programme": 7.06,
+ "sites": [
+  "api.github.com",
+  "config.edge.skype.com",
+  "edge.microsoft.com"
+ ]
+}

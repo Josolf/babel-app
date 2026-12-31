@@ -68,8 +68,12 @@ export interface Parcours {
   id: string;
   titre: string;
   resume: string;
+  etiquettes?: string[];
   etapes: { titre: string; fiches: string[] }[];
 }
+
+/** Une fiche telle qu'on la montre, la range et la cherche. Un parcours en est une, avec des étapes. */
+export interface Vue extends Entree { etapes?: Parcours['etapes'] }
 
 export interface Catalogue {
   version: 1; entrees: Entree[]; parcours: Parcours[];

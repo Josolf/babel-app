@@ -1,6 +1,7 @@
 ---
 titre: PC neuf
 resume: Remettre un PC en état de marche, dans le bon ordre.
+etiquettes: [windows, installation]
 etapes:
   - titre: "L'essentiel"
     fiches: [7-zip, vlc]

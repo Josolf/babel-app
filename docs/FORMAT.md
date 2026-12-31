@@ -120,6 +120,7 @@ Un fichier par parcours : `parcours/<identifiant>.md`.
 ---
 titre: PC neuf
 resume: Tout réinstaller, dans l'ordre.
+etiquettes: [windows, installation]
 etapes:
   - titre: L'essentiel
     fiches: [7-zip, bitwarden]
@@ -127,6 +128,8 @@ etapes:
     fiches: [git, vs-code]
 ---
 ```
+
+Dans l'app, un parcours est une fiche comme les autres : une carte du rayon Procédures, trouvée par la recherche et par ses étiquettes, facultatives.
 
 `npm run index` en tire un fichier `parcours/<identifiant>.winget.json`, qui installe d'un coup tous les logiciels winget du parcours :
 

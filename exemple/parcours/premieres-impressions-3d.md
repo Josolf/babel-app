@@ -1,6 +1,7 @@
 ---
 titre: Premières impressions 3D
 resume: Trois pièces, de la plus simple à la plus longue.
+etiquettes: [impression-3d]
 etapes:
   - titre: "Pour se lancer"
     fiches: [support-telephone]

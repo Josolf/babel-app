@@ -23,10 +23,10 @@ function distance(a: string, b: string, max: number): number {
   return ligne[b.length]!;
 }
 
-interface Fiche { entree: Entree; champs: { mots: string[]; poids: number }[] }
-export type Index = Fiche[];
+interface Fiche<E extends Entree> { entree: E; champs: { mots: string[]; poids: number }[] }
+export type Index<E extends Entree = Entree> = Fiche<E>[];
 
-export function preparer(entrees: Entree[], categories?: Catalogue['categories']): Index {
+export function preparer<E extends Entree>(entrees: E[], categories?: Catalogue['categories']): Index<E> {
   return entrees.map((e) => ({
     entree: e,
     champs: [
@@ -51,10 +51,10 @@ function note(mot: string, cible: string): number {
 }
 
 /** Chaque mot cherché doit se retrouver quelque part dans la fiche. */
-export function chercher(index: Index, requete: string): Entree[] {
+export function chercher<E extends Entree>(index: Index<E>, requete: string): E[] {
   const mots = simplifier(requete).split(' ').filter(Boolean);
   if (!mots.length) return index.map((f) => f.entree);
-  const resultats: { e: Entree; n: number }[] = [];
+  const resultats: { e: E; n: number }[] = [];
   for (const f of index) {
     let total = 0;
     for (const m of mots) {

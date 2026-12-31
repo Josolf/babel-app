@@ -220,6 +220,8 @@ export function lireParcours(id: string, texte: string, ids?: Set<string>): { pa
   const titre = texteDe(donnees.titre), resume = texteDe(donnees.resume);
   if (!titre) erreur('le champ « titre » est obligatoire');
   if (!resume) erreur('le champ « resume » est obligatoire');
+  if (donnees.etiquettes !== undefined && !Array.isArray(donnees.etiquettes)) erreur('« etiquettes » doit être une liste : [a, b]');
+  const etiquettes = Array.isArray(donnees.etiquettes) ? [...new Set(donnees.etiquettes.map(texteDe).filter(Boolean))] : [];
   const etapes: Parcours['etapes'] = [];
   const vus = new Set<string>();
   for (const e of Array.isArray(donnees.etapes) ? donnees.etapes as Record<string, unknown>[] : []) {
@@ -233,5 +235,5 @@ export function lireParcours(id: string, texte: string, ids?: Set<string>): { pa
   }
   if (!vus.size) erreur('« etapes » doit citer au moins une fiche');
   if (problemes.length) return { guide, problemes };
-  return { parcours: { id, titre, resume, etapes }, guide, problemes };
+  return { parcours: { id, titre, resume, ...(etiquettes.length ? { etiquettes } : {}), etapes }, guide, problemes };
 }

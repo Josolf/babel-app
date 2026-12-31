@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { cleDeVue, vues } from '../noyau/parcours.ts';
+import { chercher, preparer } from '../noyau/recherche.ts';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { LISTE_SALLES, salleDe } from '../noyau/salles.ts';
@@ -95,6 +97,16 @@ test('A8 : accents, émojis, apostrophes, deux-points et barres sont conservés'
   assert.equal(JSON.parse(sortie.get('catalogue.json')!).entrees[0].titre, titre);
   assert.ok(sortie.get('README.md')!.includes('🎮 \\| n°1'));
   assert.equal(composer(decouper(texte).donnees as never, decouper(texte).guide), texte);
+});
+
+test('Un parcours se range dans Procédures, à sa place alphabétique, avec ses étiquettes', () => {
+  const { catalogue } = depot({ 'procedures/abc/README.md': fiche('{type: aucune}'), 'procedures/zed/README.md': fiche('{type: aucune}').replace(/titre: .*/, 'titre: Zed'), 'parcours/abc.md': '---\ntitre: Neuf\nresume: r\netiquettes: [windows, windows]\netapes: [{titre: t, fiches: [abc]}]\n---\n' });
+  const l = vues(catalogue);
+  assert.equal(new Set(l.map(cleDeVue)).size, 3);
+  assert.equal(l.at(-1)!.titre, 'Zed');
+  const p = l.find((v) => v.etapes)!;
+  assert.deepEqual([p.categorie, p.etiquettes, cleDeVue(p)], ['procedures', ['windows'], 'parcours/abc']);
+  assert.equal(chercher(preparer(l), 'neuf windows')[0], p);
 });
 
 test('Parcours : fiche inconnue, doublon et parcours vide sont refusés', () => {

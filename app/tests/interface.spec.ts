@@ -31,7 +31,7 @@ test('C1 : recherche depuis n’importe quelle page, sans accent, avec une faute
 
 test('C2 : 500 fiches restent fluides', async ({ page }) => {
   await ouvrir(page, 'recherche', 'cinqcents');
-  await expect(page.locator('.carte')).toHaveCount(500);
+  await expect(page.locator('.carte')).toHaveCount(502);
   const ms = await page.evaluate(async () => {
     const i = document.querySelector('input[type=search]') as HTMLInputElement, t = performance.now();
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(i, 'routeur'); i.dispatchEvent(new Event('input', { bubbles: true }));
@@ -262,6 +262,16 @@ test('Partager : rien n’est public sans confirmation, et le lien se retire', a
   await page.getByRole('button', { name: 'Retirer le lien' }).click();
   await expect(page.getByRole('button', { name: 'Créer un lien…' })).toBeVisible();
   expect(await page.evaluate(() => (window as any).__publique.lire('support-routeur/README.md'))).toBeUndefined();
+});
+
+test('Un parcours est une fiche comme les autres : aucun bouton à part, trouvé dans son rayon, par la recherche et par étiquette', async ({ page }) => {
+  await ouvrir(page);
+  await expect(page.locator('.accueil-tete a')).toHaveCount(0);
+  await expect(page.locator('section', { has: page.getByRole('heading', { name: 'Procédures' }) }).locator('.carte', { hasText: 'PC neuf' })).toBeVisible();
+  await page.getByRole('searchbox').fill('pc neuf'); await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'PC neuf' })).toBeVisible();
+  await page.locator('.entree .etiquettes a').first().click();
+  await expect(page.locator('.carte', { hasText: 'PC neuf' })).toBeVisible();
 });
 
 test('Parcours : logiciels déjà installés repérés, cases gardées', async ({ page }) => {

@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
+import { infosCategorie } from '../../../noyau/categories.ts';
+import { vueDeParcours } from '../../../noyau/parcours.ts';
+import { salleDe } from '../../../noyau/salles.ts';
 import type { Paquet } from '../coeur/pont.ts';
 import { souci } from '../coeur/pont.ts';
 import { useBabel } from '../contexte.tsx';
 import { Couverture } from '../pieces/Carte.tsx';
 import { Entree, Vignette } from '../pieces/Decor.tsx';
+import { Icone } from '../pieces/Icone.tsx';
+import { versRecherche } from '../route.ts';
 
 const CLE = 'babel.coches';
 const lire = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(CLE) ?? '{}'); } catch { return {}; } };
@@ -35,9 +40,11 @@ export function Parcours({ id }: { id: string }) {
   const manquants = toutes.flatMap((f) => { const e = parId.get(f); return e?.source.type === 'winget' && !present(f) ? [{ id: e.source.id, titre: e.titre }] : []; });
   return (
     <main className="parcours">
-      <Entree salle="voyage">
+      <Entree salle={salleDe(vueDeParcours(p))}>
+        <p className="rayon"><a href={`#/${versRecherche({ categorie: 'procedures' })}`}><Icone de="procedures" />{infosCategorie('procedures').nom}</a></p>
         <h1>{p.titre}</h1>
         <p>{p.resume}</p>
+        {!!p.etiquettes?.length && <p className="etiquettes">{p.etiquettes.map((t) => <a key={t} href={`#/${versRecherche({ etiquette: t })}`}>{t}</a>)}</p>}
         <div className="progression"><progress value={n} max={toutes.length} aria-label="Progression" /><span>{n} sur {toutes.length} faites</span></div>
         <div className="actions">
           {!!manquants.length && installes && !confirme && <button type="button" className="bouton fort" onClick={() => setConfirme(true)}>Installer les {manquants.length} logiciels manquants…</button>}
