@@ -70,6 +70,7 @@ export class FauxGithub implements PontApi {
       if ((m = /\/git\/trees\/([^?]+)\?recursive=1$/.exec(chemin)) && chemin.startsWith(b)) return arbre(m[1]!);
       if (chemin === `${b}/git/ref/heads/main`) return ok({ object: { sha: this.tete } });
       if ((m = /\/git\/commits\/(.+)$/.exec(chemin)) && chemin.startsWith(b)) return ok({ tree: { sha: this.commits.get(m[1]!)!.tree } });
+      if ((m = /\/git\/blobs\/(.+)$/.exec(chemin)) && chemin.startsWith(b) && this.blobs.has(m[1]!)) return ok({ content: btoa([...this.blobs.get(m[1]!)!].map((x) => String.fromCharCode(x)).join('')), encoding: 'base64' });
       if ((m = /\/releases\/tags\/(.+)$/.exec(chemin)) && chemin.startsWith(b)) { const r = this.releases.find((x) => x.tag_name === m![1]); return r ? ok(r) : ok({ message: 'Not Found' }, 404); }
       return ok({ message: 'Not Found' }, 404);
     }

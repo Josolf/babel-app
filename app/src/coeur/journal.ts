@@ -6,11 +6,13 @@ import type { Pont } from './pont.ts';
 const CLE = 'babel.journal', JOURS = 7, LIGNES = 400;
 
 const ROUTES = ['repos', 'git', 'trees', 'blobs', 'commits', 'refs', 'heads', 'main', 'ref', 'releases', 'assets', 'latest', 'tags', 'contents', 'readme', 'user', 'zipball', 'compare'];
-const PONT = ['api', 'texte', 'connexion', 'connecter', 'creerDepot', 'deconnecter', 'telecharger', 'annuler', 'montrer', 'ouvrir', 'choisirFichiers', 'lireChoisi', 'lireMorceau', 'envoyer', 'copier', 'exporter', 'pdf', 'wingetInstalles', 'wingetInstaller', 'brouillons', 'brouillonEcrire', 'brouillonSupprimer', 'cacheTaille', 'cacheVider', 'acces', 'majChercher', 'majTelecharger', 'majInstaller'];
-const MOTS = new Set<string>([...ROUTES, ...PONT, ...Object.keys(t.natif),
+const PONT = ['api', 'texte', 'connexion', 'connecter', 'creerDepot', 'deconnecter', 'telecharger', 'annuler', 'montrer', 'ouvrir', 'choisirFichiers', 'lireChoisi', 'lireMorceau', 'envoyer', 'copier', 'exporter', 'pdf', 'wingetInstalles', 'wingetInstaller', 'brouillons', 'brouillonEcrire', 'brouillonSupprimer', 'cacheTaille', 'cacheVider', 'acces', 'majChercher', 'majTelecharger', 'majInstaller', 'moteur', 'recuperer', 'changerDepot'];
+/** Ce qu'on demande au moteur : le nom de la demande, jamais son contenu. */
+const MOTEUR = ['etat', 'creer.preparer', 'creer.publier', 'phrase.preparer', 'phrase.changer', 'ouvrir.phrase', 'fermer', 'charger', 'accepter', 'fiche', 'empreinte', 'publier', 'jumelage.creer', 'jumelage.attendre', 'jumelage.accepter', 'jumelage.annuler', 'demande.envoyer', 'demande.finir', 'qr.lire', 'appareils.renommer', 'appareils.retirer', 'rechiffrer', 'verifier', 'alleger', 'menage'];
+const MOTS = new Set<string>([...ROUTES, ...PONT, ...MOTEUR, ...Object.keys(t.natif),
   'debut', 'page', 'appel', 'refus', 'erreur', 'archive', 'partage', 'autre', 'cache', 'windows', 'telephone', 'demonstration', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE',
-  'accueil', 'recherche', 'fiche', 'parcours', 'nouveau', 'modifier', 'reglages',
-  'hors_ligne', 'jeton', 'refuse', 'limite', 'introuvable', 'conflit', 'saisie', 'annule', 'corrompu', 'a_rechoisir', 'autorisation', 'absent', 'interdit', 'existe', 'disque', 'trop_gros', 'winget', 'depot_absent',
+  'accueil', 'recherche', 'fiche', 'parcours', 'nouveau', 'modifier', 'reglages', 'conversion', 'appareils', 'corbeille',
+  'hors_ligne', 'jeton', 'refuse', 'limite', 'introuvable', 'conflit', 'saisie', 'annule', 'corrompu', 'a_rechoisir', 'autorisation', 'absent', 'interdit', 'existe', 'disque', 'trop_gros', 'winget', 'depot_absent', 'ferme', 'recul', 'version',
   'Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError', 'EvalError', 'AggregateError', 'DOMException', 'Souci']);
 /** Un mot connu, un nombre, une version, ou un endroit du programme comme « index-Ab12.js:1:345 ». */
 const FORMES = /^(?:-?\d{1,15}(?:\.\d{1,6}){0,2}|(?:index|scene3d|3MFLoader|STLLoader|OrbitControls|window|event|core)(?:-[\w-]{8})?\.js:\d+:\d+)$/;
@@ -50,13 +52,13 @@ export function observer(pont: Pont): Pont {
     const f = (pont as unknown as Record<string, ((...a: unknown[]) => Promise<unknown>) | undefined>)[nom];
     if (!f) continue;
     r[nom] = async (...a: unknown[]) => {
-      const t0 = performance.now(), quoi = nom === 'api' ? [String(a[0]), ...route(String(a[1]), depot, partage)] : [nom], cache = nom === 'api' && a[3] === true;
+      const t0 = performance.now(), quoi = nom === 'api' ? [String(a[0]), ...route(String(a[1]), depot, partage)] : nom === 'moteur' ? [nom, String(a[0])] : [nom], cache = nom === 'api' && a[3] === true;
       try {
         const v = await f.apply(pont, a);
         if (nom === 'connexion') ({ depot, partage } = v as { depot: string; partage: string });
         // Les lectures ordinaires de textes et de brouillons rempliraient le journal sans rien apprendre.
         if (nom === 'api' && !cache) { const x = v as { statut: number; hors_ligne: boolean }; noter('appel', ...quoi, x.statut, Math.round(performance.now() - t0), ...(x.hors_ligne ? ['hors_ligne'] : [])); }
-        else if (!/^(api|texte|connexion|acces|lire|brouillon|cacheTaille)/.test(nom)) noter('appel', ...quoi, Math.round(performance.now() - t0));
+        else if (!/^(api|texte|connexion|acces|lire|brouillon|cacheTaille)/.test(nom) && !/^(fiche|empreinte|jumelage.attendre|demande.finir)$/.test(quoi[1] ?? '')) noter('appel', ...quoi, Math.round(performance.now() - t0));
         return v;
       } catch (e) {
         const x = (e && typeof e === 'object' ? e : {}) as { genre?: string; code?: string };

@@ -157,6 +157,7 @@ impl Moteur {
             "charger" => { let a = self.archive()?; let v = a.charger(d["cache"] == true)?; self.rendre(&a, &v, connu) }
             "accepter" => { let a = self.archive()?; let v = a.accepter_recul()?; self.rendre(&a, &v, connu) }
             "fiche" => Self::montrer(&*self.archive()?.fiche(mot(d, "id")?, mot(d, "jeton")?)?),
+            "empreinte" => { let a = self.archive()?; json!(self.suivre(suivi, |s| a.empreinte(mot(d, "id")?, mot(d, "jeton")?, mot(d, "nom")?, s))?) }
             "publier" => {
                 let mut l: Vec<Changement> = lire(&d["changements"])?;
                 self.verifier_sources(&mut l)?;

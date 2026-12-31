@@ -41,6 +41,10 @@ export function creerPontAndroid(android: Android): Pont {
     brouillonSupprimer: (id) => demander('brouillonSupprimer', { id }),
     creerDepot: surPc, copier: surPc, exporter: surPc, pdf: surPc, wingetInstalles: surPc, wingetInstaller: surPc,
     urlImage: (sha, nom, depot) => `/blob/${depot ? `${depot}/` : ''}${sha}.${nom.split('.').pop()!.toLowerCase()}`,
+    moteur: (nom, donnees) => demander('moteur', { nom, donnees: donnees ?? {} }),
+    recuperer: (d) => demander('recuperer', d),
+    urlArchive: (jeton, id, nom) => `/a/${[jeton, id, ...nom.split('/')].map(encodeURIComponent).join('/')}`,
+    changerDepot: (depot) => demander('changerDepot', { depot }),
     suivre: (f) => { suiveurs.add(f); return () => { suiveurs.delete(f); }; },
   };
 }

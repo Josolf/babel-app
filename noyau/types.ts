@@ -36,6 +36,9 @@ export type Source =
 /** Le dépôt GitHub dont le README sert de guide, s'il y en a un. */
 export const depotDe = (s: Source): string | null => ('depot' in s && s.depot) || null;
 
+/** Les étapes d'une fiche à cocher, chacune menant à d'autres fiches. */
+export interface Etape { titre: string; fiches: string[] }
+
 export interface Entete {
   titre: string;
   resume: string;
@@ -49,6 +52,7 @@ export interface Entete {
   voir_aussi: string[];
   /** Décor montré tant que la fiche n'a pas d'image ; choisi d'après le sujet s'il est absent. */
   salle?: string;
+  etapes?: Etape[];
 }
 
 export interface Image { nom: string; legende: string }
@@ -63,6 +67,8 @@ export interface Entree extends Entete {
   liens: string[];
   /** Ce qui manque pour que la fiche soit complète ; vide si elle l'est. */
   manques: string[];
+  /** Sa version, dans une archive chiffrée. */
+  jeton?: string;
 }
 
 export interface Parcours {
@@ -70,11 +76,11 @@ export interface Parcours {
   titre: string;
   resume: string;
   etiquettes?: string[];
-  etapes: { titre: string; fiches: string[] }[];
+  etapes: Etape[];
 }
 
-/** Une fiche telle qu'on la montre, la range et la cherche. Un parcours en est une, avec des étapes. */
-export interface Vue extends Entree { etapes?: Parcours['etapes'] }
+/** Une fiche telle qu'on la montre, la range et la cherche. Dans une bibliothèque en clair, un parcours a sa propre page. */
+export interface Vue extends Entree { parcours?: true }
 
 export interface Catalogue {
   version: 1; entrees: Entree[]; parcours: Parcours[];

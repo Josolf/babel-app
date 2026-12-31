@@ -382,6 +382,18 @@ impl Archive {
         if p.gros.is_some() { return Err(Erreur::new("trop_gros", "plusDe5Mo")); }
         self.brut(&p)
     }
+    /// Le SHA-256 d'un fichier joint, relu en entier : de quoi prouver qu'il est identique à l'original.
+    pub fn empreinte(&self, id: &str, jeton: &str, nom: &str, suivi: Suivi) -> Res<String> {
+        use sha2::Digest;
+        let p = self.piece_de(id, jeton, nom)?;
+        let Some(g) = &p.gros else { return Ok(crate::etat::empreinte(&self.brut(&p)?)) };
+        struct Calcul(sha2::Sha256);
+        impl std::io::Write for Calcul { fn write(&mut self, b: &[u8]) -> std::io::Result<usize> { self.0.update(b); Ok(b.len()) } fn flush(&mut self) -> std::io::Result<()> { Ok(()) } }
+        let (tmp, mut c) = (self.travail()?, Calcul(sha2::Sha256::new()));
+        self.lieu.lire_gros(&p.objet, g.adresse.as_deref(), &tmp.0, suivi)?;
+        Cle::new(&g.cle).dechiffrer_flux(std::io::BufReader::new(std::fs::File::open(&tmp.0)?), p.taille, &mut c, |_| true)?;
+        Ok(crate::chiffre::hexa(&c.0.finalize()))
+    }
     /// Un fichier joint, gros ou petit, écrit en clair dans `vers` à la demande de la personne.
     pub fn enregistrer(&self, id: &str, jeton: &str, nom: &str, vers: &Path, suivi: Suivi) -> Res<()> {
         let p = self.piece_de(id, jeton, nom)?;

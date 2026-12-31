@@ -9,28 +9,39 @@ const RESERVES = new Set(['app', 'docs', 'noyau', 'tests', 'parcours', 'modeles-
 
 /** Tout dossier non réservé, à la racine, peut être une catégorie. */
 export const peutEtreCategorie = (dossier: string | undefined): dossier is string => !!dossier && !dossier.startsWith('.') && !RESERVES.has(dossier);
-export const categorieValide = (c: string) => ID_VALIDE.test(c) && peutEtreCategorie(c);
+/** Un rayon, ou un sous-rayon comme « jeux/mods/minecraft ». */
+export const categorieValide = (c: string) => { const p = c.split('/'); return p.length <= 8 && p.every((x) => ID_VALIDE.test(x)) && peutEtreCategorie(p[0]); };
+export const estDans = (c: string, rayon: string) => c === rayon || c.startsWith(`${rayon}/`);
+export const parentDe = (c: string) => c.split('/').slice(0, -1).join('/');
+/** « jeux/mods » : jeux, puis jeux/mods. */
+export const lignee = (c: string) => c.split('/').map((_, i, p) => p.slice(0, i + 1).join('/'));
 
 /** Là où une fiche sans capture paraît inachevée. Ailleurs, une liste ou une note se suffit à elle-même. */
 const ILLUSTREES = new Set(['procedures', 'logiciels', 'mes-outils', 'modeles-3d', 'configurations', 'scripts']);
-export const veutDesCaptures = (c: string) => ILLUSTREES.has(c);
+export const veutDesCaptures = (c: string) => ILLUSTREES.has(c.split('/')[0]!);
 
 /** La source la plus probable d'une nouvelle fiche, d'après son rayon. */
-export function sourceProbable(c: string): 'winget' | 'github' | 'lien' | 'fichiers' | 'aucune' {
+export function sourceProbable(rayon: string): 'winget' | 'github' | 'lien' | 'fichiers' | 'aucune' {
+  const c = rayon.split('/')[0]!;
   return c === 'logiciels' ? 'winget' : c === 'mes-outils' ? 'github' : c === 'sites' ? 'lien' : ['modeles-3d', 'ressources', 'configurations', 'scripts'].includes(c) ? 'fichiers' : 'aucune';
 }
 
 type AvecCategories = Pick<Catalogue, 'entrees' | 'categories'>;
 export function infosCategorie(c: string, catalogue?: AvecCategories): InfosCategorie {
-  return CATEGORIES[c] ?? catalogue?.categories?.[c] ?? { nom: c.replace(/-/g, ' ').replace(/^./, (l) => l.toUpperCase()), phrase: '' };
+  return CATEGORIES[c] ?? catalogue?.categories?.[c] ?? { nom: c.split('/').pop()!.replace(/-/g, ' ').replace(/^./, (l) => l.toUpperCase()), phrase: '' };
 }
 
 const alphabetique = new Intl.Collator(langue, { sensitivity: 'base', numeric: true });
-/** Les catégories proposées d'office, puis celles ajoutées, par ordre alphabétique. */
+/** Les rayons proposés d'office, puis ceux ajoutés, par ordre alphabétique. Chaque sous-rayon suit son rayon. */
 export function listeCategories(catalogue: AvecCategories): string[] {
-  const base = Object.keys(CATEGORIES);
-  const plus = [...new Set([...Object.keys(catalogue.categories ?? {}), ...catalogue.entrees.map((e) => e.categorie)])].filter((c) => !(c in CATEGORIES));
-  return [...base, ...plus.sort((a, b) => alphabetique.compare(infosCategorie(a, catalogue).nom, infosCategorie(b, catalogue).nom))];
+  const enfants = new Map<string, Set<string>>();
+  const noter = (c: string) => { for (const x of lignee(c)) { const p = parentDe(x); if (!enfants.has(p)) enfants.set(p, new Set()); enfants.get(p)!.add(x); } };
+  for (const c of [...Object.keys(CATEGORIES), ...Object.keys(catalogue.categories ?? {}), ...new Set(catalogue.entrees.map((e) => e.categorie))]) noter(c);
+  const rang = Object.fromEntries(Object.keys(CATEGORIES).map((c, i) => [c, i]));
+  const suite = (parent: string): string[] => [...enfants.get(parent) ?? []]
+    .map((c) => ({ c, nom: infosCategorie(c, catalogue).nom }))
+    .sort((a, b) => (rang[a.c] ?? 99) - (rang[b.c] ?? 99) || alphabetique.compare(a.nom, b.nom)).flatMap(({ c }) => [c, ...suite(c)]);
+  return suite('');
 }
 
 export function lireCategories(texte: string): { categories?: Record<string, InfosCategorie>; problemes: Probleme[] } {

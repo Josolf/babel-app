@@ -10,8 +10,8 @@ import { CATEGORIES } from '../../../noyau/types.ts';
 import { empreinte, publier, type Arbre, type Changements, type Contenu, type Instantane } from './depot.ts';
 import { Souci, type PontApi } from './pont.ts';
 
-/** Un fichier de la fiche : déjà dans le dépôt (`sha`) ou nouveau (`base64`). */
-export interface Joint { nom: string; taille: number; sha?: string; base64?: string }
+/** Un fichier de la fiche : déjà dans le dépôt (`sha`) ou dans l'archive chiffrée (`deja` : version et nom d'origine), ou nouveau (`base64`, ou `chemin` d'un fichier choisi). */
+export interface Joint { nom: string; taille: number; sha?: string; base64?: string; deja?: { jeton: string; nom: string }; chemin?: string }
 
 export interface Fiche {
   id: string;
@@ -20,6 +20,8 @@ export interface Fiche {
   guide: string;
   images: Joint[];
   fichiers: Joint[];
+  /** Copies de secours d'un dépôt, dans l'archive chiffrée. */
+  secours?: Joint[];
   /** Étape de parcours où ranger la fiche : « pc-neuf/L'essentiel ». `undefined` : ne rien changer. */
   parcours?: { id: string; etape: string } | null;
   /** Catégorie à créer avec la fiche, sous l'identifiant `categorie`. */
@@ -46,10 +48,11 @@ const elements = (f: Fiche): Element[] => [
 ];
 
 /** Les mêmes contrôles que ceux de GitHub, avant tout envoi. */
-export function controler(f: Fiche, catalogue: Catalogue): { entree?: Entree; texte: string; problemes: Probleme[] } {
+export function controler(f: Fiche, catalogue: Catalogue, chiffree?: { retirees: string[] }): { entree?: Entree; texte: string; problemes: Probleme[] } {
   const texte = composer(f.entete, f.guide);
-  const ids = new Set([...catalogue.entrees.map((e) => e.id), f.id]);
-  const r = lireFiche(f.categorie, f.id, texte, elements(f), { ids });
+  // Une fiche à la corbeille peut revenir : les liens vers elle restent bons.
+  const ids = new Set([...catalogue.entrees.map((e) => e.id), ...chiffree?.retirees ?? [], f.id]);
+  const r = lireFiche(f.categorie, f.id, texte, elements(f), { ids, sansLimite: !!chiffree });
   const problemes = [...r.problemes, ...chercherSecrets(`${f.categorie}/${f.id}/README.md`, texte)];
   if (!f.depart && catalogue.entrees.some((e) => e.id === f.id)) problemes.unshift({ niveau: 'erreur', chemin: f.id, message: t.operations.ficheAppelleDeja(f.id) });
   const autres = [...f.images, ...f.fichiers].map((j) => j.nom.toLowerCase());

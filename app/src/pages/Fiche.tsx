@@ -1,14 +1,14 @@
 import { t } from '../../../noyau/textes.ts';
 import { Box, Pencil, Share2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { decoder, decouper } from '../../../noyau/fiche.ts';
+import { decoder, ficheVisee } from '../../../noyau/fiche.ts';
 import { ancre } from '../../../noyau/index.ts';
-import { infosCategorie } from '../../../noyau/categories.ts';
-import { type Entree, depotDe } from '../../../noyau/types.ts';
+import { type Entree, type Etape, depotDe } from '../../../noyau/types.ts';
 import { useBabel, useImages } from '../contexte.tsx';
 import { cheminDans, imagesDuReadme, lireReadme, type Readme } from '../coeur/distant.ts';
 import { jour, mois, octets } from '../coeur/format.ts';
-import { changerEtat, supprimer } from '../coeur/operations.ts';
+import type { Lue } from '../coeur/archive.ts';
+import { supprimer, type Joint } from '../coeur/operations.ts';
 import { secourir } from '../coeur/partage.ts';
 import { demander, souci, type Origine } from '../coeur/pont.ts';
 import { dernierRelease, nettoyerRelease, releaseParNom, type Release } from '../coeur/releases.ts';
@@ -16,7 +16,10 @@ import { Galerie, type Vue } from '../pieces/Galerie.tsx';
 import { Copier, Guide, sommaire } from '../pieces/Guide.tsx';
 import { salleDe } from '../../../noyau/salles.ts';
 import { DECORS, Vignette } from '../pieces/Decor.tsx';
-import { Icone } from '../pieces/Icone.tsx';
+import { Etapes, useCoches } from '../pieces/Etapes.tsx';
+import { Historique } from '../pieces/Historique.tsx';
+import { Avancee, useInstalles } from '../pieces/Installer.tsx';
+import { Chemin } from '../pieces/Rayons.tsx';
 import { estModele, Visualiseur } from '../pieces/Visualiseur.tsx';
 import { Riche } from '../pieces/Riche.tsx';
 import { Partager } from '../pieces/Partager.tsx';
@@ -31,10 +34,11 @@ export function Fiche({ id }: { id: string }) {
   return <Page key={e.id} e={e} />;
 }
 
-function Page({ e }: { e: Entree }) {
-  const { pont, etat, connexion, avis, appliquer } = useBabel();
+/** La carte `carte` s'affiche tout de suite ; le reste de la fiche arrive dès qu'il est lu. */
+function Page({ e: carte }: { e: Entree }) {
+  const { pont, etat, connexion, archive, coffre, avis, appliquer } = useBabel();
   const image = useImages();
-  const [guide, setGuide] = useState<string | null>(null);
+  const [lue, setLue] = useState<Lue | null>(null), e = lue?.entree ?? carte, guide = lue?.guide ?? null;
   const [readme, setReadme] = useState<Readme | null>(null);
   const [depot, setDepot] = useState<Depot | null>(null);
   const [probleme, setProbleme] = useState('');
@@ -44,16 +48,15 @@ function Page({ e }: { e: Entree }) {
   const [occupe, setOccupe] = useState('');
   const [suppression, setSuppression] = useState(false);
   const [nom, setNom] = useState('');
-  const sha = etat!.arbre.get(`${e.categorie}/${e.id}/README.md`)?.sha;
+  const version = carte.jeton ?? etat!.arbre.get(`${carte.categorie}/${carte.id}/README.md`)?.sha;
   const source = depotDe(e.source);
 
   useEffect(() => { document.title = `${e.titre} - Babel`; window.scrollTo(0, 0); return () => { document.title = 'Babel'; }; }, [e.titre]);
   useEffect(() => {
-    if (!sha) { setProbleme(t.fiche.texteFicheIntrouvable); return; }
     let vivant = true;
-    pont.texte(sha, connexion.depot).then((t) => { if (vivant) { setGuide(decouper(t).guide); setProbleme(''); } }, (x) => { if (vivant) setProbleme(souci(x).genre === 'hors_ligne' ? t.fiche.fichePasEncoreEteOuverte : souci(x).message); });
+    archive.lire(carte).then((l) => { if (vivant) { setLue(l); setProbleme(''); } }, (x) => { if (vivant) setProbleme(souci(x).genre === 'hors_ligne' ? t.fiche.fichePasEncoreEteOuverte : souci(x).message); });
     return () => { vivant = false; };
-  }, [pont, sha, connexion.depot]);
+  }, [archive, version, carte.categorie]); // eslint-disable-line
   useEffect(() => {
     if (!source) return;
     let vivant = true;
@@ -79,8 +82,8 @@ function Page({ e }: { e: Entree }) {
 
   const lien = useCallback((h: string) => {
     if (/^https?:/i.test(h)) return void pont.ouvrir(h).catch((x) => avis(souci(x).message, 'erreur'));
-    const m = /(?:^|\/)([a-z0-9-]+)\/?(?:README\.md)?(?:#.*)?$/.exec(h);
-    if (h.startsWith('../') && m) return aller(`fiche/${m[1]}`);
+    const autre = ficheVisee(decoder(h));
+    if (autre) return aller(`fiche/${autre}`);
     const f = document.getElementById('fichiers'); if (f) f.scrollIntoView({ behavior: 'smooth' });
   }, [pont, avis]);
   const lienDistant = useCallback((h: string) => {
@@ -93,11 +96,17 @@ function Page({ e }: { e: Entree }) {
   const imageDistante = useCallback((s: string) => { const c = cheminDans(readme!, s), n = c ? readme!.arbre.get(c) : undefined; return n && c ? pont.urlImage(n.sha, c, readme!.depot) : null; }, [readme, pont]);
 
   const agir = async (quoi: string, faire: () => Promise<void>) => { setOccupe(quoi); try { await faire(); } catch (x) { avis(souci(x).message, 'erreur'); } finally { setOccupe(''); } };
-  const archiver = () => agir('etat', async () => { appliquer(await changerEtat(pont, connexion.depot, e, e.etat === 'archive' ? 'actif' : 'archive')); avis(e.etat === 'archive' ? t.fiche.ficheNouveauService : t.fiche.ficheArchiveeElleResteConsultable); });
+  const archiver = () => agir('etat', async () => { appliquer(await archive.changerEtat(carte, e.etat === 'archive' ? 'actif' : 'archive')); avis(e.etat === 'archive' ? t.fiche.ficheNouveauService : t.fiche.ficheArchiveeElleResteConsultable); });
   const effacer = () => agir('supprimer', async () => {
     const i = await supprimer(pont, connexion.depot, e, nom);
     await nettoyerRelease(pont, connexion.depot, e.id, []).catch(() => avis(t.fiche.ficheSupprimeeMaisSesGros, 'erreur'));
     aller(''); appliquer(i); avis(t.fiche.estSupprimee(e.titre));
+  });
+  const jeter = () => agir('supprimer', async () => {
+    const jeton = carte.jeton!;
+    const i = await coffre!.publier([{ type: 'retirer', id: carte.id, base: jeton }]);
+    aller(''); appliquer(i);
+    avis(t.corbeille.mise(carte.titre), 'info', { nom: t.corbeille.defaire, faire: () => void coffre!.publier([{ type: 'remettre', jeton }]).then((x) => { appliquer(x); aller(`fiche/${carte.id}`); }, (x) => avis(souci(x).message, 'erreur')) });
   });
   const titres = [...(guide ? sommaire(guide).map((t) => ['g-', t] as const) : []), ...(readme ? sommaire(readme.texte).map((t) => ['r-', t] as const) : [])];
   const vieille = e.verifie_le && mois(e.verifie_le) > 12;
@@ -106,7 +115,7 @@ function Page({ e }: { e: Entree }) {
     <main className="fiche">
       <header className="fiche-tete">
         <div>
-          <p><a href={`#/${versRecherche({ categorie: e.categorie })}`}><Icone de={e.categorie} />{infosCategorie(e.categorie, etat!.catalogue).nom}</a></p>
+          <Chemin de={e.categorie} />
           <h1>{e.titre}</h1>
         </div>
         <div className="actions">
@@ -124,7 +133,7 @@ function Page({ e }: { e: Entree }) {
             {e.manques.length > 0 && <li>{t.fiche.aCompleter(e.manques.join(', '))}</li>}
             {vieille && <li>{t.fiche.pasVerifieeDepuisPlusAn}</li>}
           </ul>}
-          <Obtenir e={e} depot={depot} probleme={distance} />
+          <Obtenir e={e} lue={lue} depot={depot} probleme={distance} />
           <dl className="infos">
             {e.etiquettes.length > 0 && <><dt>{t.fiche.etiquettes}</dt><dd className="etiquettes">{e.etiquettes.map((t) => <a key={t} href={`#/${versRecherche({ etiquette: t })}`}>{t}</a>)}</dd></>}
             {e.licence && <><dt>{t.fiche.licence}</dt><dd>{e.licence}</dd></>}
@@ -136,22 +145,24 @@ function Page({ e }: { e: Entree }) {
       <div className="fiche-corps">
         <div className="fiche-texte">
           {probleme && <p className="erreur" role="alert">{probleme}</p>}
+          {!!e.etapes?.length && <Suite id={e.id} etapes={e.etapes} />}
           {guide === null && !probleme && <p role="status">{t.fiche.lectureDuGuide}</p>}
           {guide !== null && (guide.replace(/<!--[\s\S]*?-->/g, '').replace(/^#.*$/gm, '').trim()
             ? <Guide texte={guide} image={imageGuide} lien={lien} ouvrirImage={(s) => ouvrir(decoder(s).replace(/^\.\//, ''))} />
-            : !source && <div className="vide"><p>{t.fiche.guideResteEcrire}</p><a className="bouton" href={`#/modifier/${e.id}`}>{t.fiche.ecrireLeGuide}</a></div>)}
+            : !source && !e.etapes?.length && <div className="vide"><p>{t.fiche.guideResteEcrire}</p><a className="bouton" href={`#/modifier/${e.id}`}>{t.fiche.ecrireLeGuide}</a></div>)}
           {readme && <section className="readme">
             <p className="provenance"><Riche de={t.fiche.readmeDe(source!, readme.horsLigne)} avec={[(x) => <button type="button" className="texte" onClick={() => void pont.ouvrir(`https://github.com/${source}`)}>{x}</button>]} /></p>
             <Guide texte={readme.texte} image={imageDistante} lien={lienDistant} prefixe="r-" ouvrirImage={(s) => { const c = cheminDans(readme, s); if (c) ouvrir(c); }} />
           </section>}
+          {coffre && lue && <Historique key={lue.version} lue={lue} />}
           <details className="danger">
             <summary>{t.fiche.archiverOuSupprimer}</summary>
             <p>{t.fiche.ficheArchiveeQuitteAccueilMais}</p>
             <button type="button" className="bouton" disabled={!!occupe} onClick={() => void archiver()}>{occupe === 'etat' ? t.fiche.unInstant : e.etat === 'archive' ? t.fiche.remettreEnService : t.fiche.archiver}</button>
             {source && !pont.telephone && <><p>{t.fiche.copieSecoursEnregistreCodeDerniere}</p>
-              <button type="button" className="bouton" disabled={!!occupe} onClick={() => void agir('secours', async () => { const n = await secourir(pont, connexion.depot, e, setOccupe); avis(t.fiche.copieSecoursFaiteFichier(n)); })}>{!['', 'etat', 'supprimer'].includes(occupe) ? t.fiche.enCours(occupe === 'secours' ? t.fiche.preparation : occupe) : t.fiche.faireCopieSecours}</button></>}
-            <p>{t.fiche.suppressionRetireAussiSesGros}</p>
-            {!suppression ? <button type="button" className="bouton" onClick={() => setSuppression(true)}>{t.fiche.supprimerDefinitivement}</button>
+              <button type="button" className="bouton" disabled={!!occupe} onClick={() => void agir('secours', async () => { const n = await secourir(pont, connexion.depot, archive, carte, setOccupe, appliquer); avis(t.fiche.copieSecoursFaiteFichier(n)); })}>{!['', 'etat', 'supprimer'].includes(occupe) ? t.fiche.enCours(occupe === 'secours' ? t.fiche.preparation : occupe) : t.fiche.faireCopieSecours}</button></>}
+            <p>{coffre ? t.corbeille.explication(etat!.chiffree!.garde.jours) : t.fiche.suppressionRetireAussiSesGros}</p>
+            {coffre ? <button type="button" className="bouton" disabled={!!occupe} onClick={() => void jeter()}>{occupe === 'supprimer' ? t.fiche.suppression : t.corbeille.mettre}</button> : !suppression ? <button type="button" className="bouton" onClick={() => setSuppression(true)}>{t.fiche.supprimerDefinitivement}</button>
               : <form className="confirmer" onSubmit={(x) => { x.preventDefault(); void effacer(); }}>
                 <label>{t.fiche.pourConfirmerRecopier(e.titre)}{' '}<input value={nom} onChange={(x) => setNom(x.target.value)} autoFocus autoComplete="off" /></label>
                 <div className="actions"><button type="submit" className="bouton rouge" disabled={nom.trim() !== e.titre || !!occupe}>{occupe === 'supprimer' ? t.fiche.suppression : t.fiche.supprimerDefinitivement2}</button><button type="button" className="bouton" onClick={() => { setSuppression(false); setNom(''); }}>{t.fiche.annuler}</button></div>
@@ -160,25 +171,32 @@ function Page({ e }: { e: Entree }) {
         </div>
         {titres.length > 2 && <nav className="sommaire" aria-label={t.fiche.dansCeGuide}><h2>{t.fiche.dansCeGuide}</h2><ul>{titres.map(([p, t], i) => <li key={i}><button type="button" onClick={() => document.getElementById(p + ancre(t))?.scrollIntoView({ behavior: 'smooth' })}>{t}</button></li>)}</ul></nav>}
       </div>
-      {partage && guide !== null && <Partager e={e} guide={guide} readme={readme} fermer={() => setPartage(false)} />}
+      {partage && lue && <Partager e={e} lue={lue} guide={lue.guide} readme={readme} fermer={() => setPartage(false)} />}
     </main>
   );
 }
 
-function Obtenir({ e, depot, probleme }: { e: Entree; depot: Depot | null; probleme: string }) {
-  const { pont, etat, avis, connexion } = useBabel();
+/** Les étapes d'une fiche, à cocher. */
+function Suite({ id, etapes }: { id: string; etapes: Etape[] }) {
+  const [coche, cocher] = useCoches(id), i = useInstalles(etapes), toutes = etapes.flatMap((e) => e.fiches);
+  return <section className="suite"><Avancee faites={toutes.filter((f) => coche(f) || i.present(f)).length} total={toutes.length} i={i} /><Etapes etapes={etapes} coche={coche} cocher={cocher} present={i.present} /></section>;
+}
+
+function Obtenir({ e, lue, depot, probleme }: { e: Entree; lue: Lue | null; depot: Depot | null; probleme: string }) {
+  const { pont, archive, coffre, avis, connexion } = useBabel();
   const [releases, setReleases] = useState<Map<string, Release | null>>(new Map());
   const [secours, setSecours] = useState<Release | null>(null);
   const [vue3d, setVue3d] = useState(false);
   const s = e.source;
-  const modeles = e.fichiers.flatMap((f) => { const n = etat!.arbre.get(`${e.categorie}/${e.id}/fichiers/${f.nom}`); return n && estModele(f.nom) ? [{ nom: f.nom.split('/').pop()!, url: pont.urlImage(n.sha, f.nom) }] : []; });
+  const modeles = (lue?.fichiers ?? []).filter((f) => estModele(f.nom)).map((f) => ({ nom: f.nom.split('/').pop()!, url: archive.adresse(e, f) }));
+  const joints = (l: Joint[]) => <ul className="fichiers">{l.map((f) => <Fichier key={f.nom} id={`f-${e.id}-${f.nom}`} nom={f.nom.split('/').pop()!} taille={f.taille} origine={archive.origine(e, f)} />)}</ul>;
   useEffect(() => {
     if (s.type !== 'fichiers' || !s.fichiers) return;
     let vivant = true;
     void Promise.all([...new Set(s.fichiers.map((f) => f.release))].map(async (t) => [t, await releaseParNom(pont, connexion.depot, t).catch(() => null)] as const)).then((l) => { if (vivant) setReleases(new Map(l)); });
     return () => { vivant = false; };
   }, [pont, s, connexion.depot]);
-  useEffect(() => { if (s.type === 'github') void releaseParNom(pont, connexion.depot, `secours-${e.id}`).then(setSecours, () => {}); }, [pont, s, e.id, connexion.depot]);
+  useEffect(() => { if (s.type === 'github' && !coffre) void releaseParNom(pont, connexion.depot, `secours-${e.id}`).then(setSecours, () => {}); }, [pont, s, e.id, connexion.depot, coffre]);
   const ouvrir = (u: string) => void pont.ouvrir(u).catch((x) => avis(souci(x).message, 'erreur'));
   return (
     <section className="obtenir" id="fichiers">
@@ -204,7 +222,8 @@ function Obtenir({ e, depot, probleme }: { e: Entree; depot: Depot | null; probl
       </>}
       {s.type === 'fichiers' && s.fichiers && <ul className="fichiers">{s.fichiers.map((f) => { const r = releases.get(f.release), a = r?.assets.find((x) => x.name === f.nom);
         return <Fichier key={f.nom} id={`r-${f.release}-${f.nom}`} nom={f.nom} taille={f.taille} sha256={f.sha256} origine={a ? { type: 'release', depot: connexion.depot, fichier: a.id } : null} absent={releases.has(f.release) && !a} />; })}</ul>}
-      {e.fichiers.length > 0 && <ul className="fichiers">{e.fichiers.map((f) => { const n = etat!.arbre.get(`${e.categorie}/${e.id}/fichiers/${f.nom}`); return <Fichier key={f.nom} id={`f-${e.id}-${f.nom}`} nom={f.nom.split('/').pop()!} taille={f.taille} origine={n ? { type: 'blob', sha: n.sha } : null} />; })}</ul>}
+      {!!lue?.fichiers.length && joints(lue.fichiers)}
+      {!!lue?.secours.length && <details><summary>{t.fiche.copieDeSecours}</summary>{joints(lue.secours)}</details>}
     </section>
   );
 }

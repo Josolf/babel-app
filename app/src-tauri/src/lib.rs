@@ -118,11 +118,26 @@ async fn connecter(e: State<'_, Etat>, jeton: Option<String>, depot: Option<Stri
         Err(x) => { *e.gh.jeton.write().unwrap() = if x.genre == "depot_absent" { Some(valeur) } else { ancien }; return Err(x); }
     };
     if origine == "jeton" { jeton::ranger(&valeur)?; } else { jeton::oublier()?; }
+    adopter_depot(&e, depot, origine.into())
+}
+fn adopter_depot(e: &Etat, depot: String, origine: String) -> Res<()> {
     *e.gh.partage.write().unwrap() = format!("{depot}-partage");
     let change = std::mem::replace(&mut *e.gh.depot.write().unwrap(), depot.clone()) != depot;
     if change { e.cache.vider()?; e.moteur.changer_depot(&depot); }
-    *e.reglages.lock().unwrap() = Reglages { depot, origine: Some(origine.into()) };
+    *e.reglages.lock().unwrap() = Reglages { depot, origine: Some(origine) };
     e.sauver_reglages()
+}
+/// Un autre dépôt, avec le jeton déjà donné.
+#[tauri::command]
+async fn changer_depot(e: State<'_, Etat>, depot: String) -> Res<()> {
+    if !regles::depot_valide(&depot) { return Err(Erreur::new("saisie", "formeDepot")); }
+    match e.gh.requete(reqwest::Method::GET, &format!("{}/repos/{depot}", e.gh.api), "application/vnd.github+json").send().await?.status().as_u16() {
+        200 => {}
+        404 => return Err(Erreur::new("depot_absent", "depotAbsent").de(depot)),
+        s => return Err(erreur_statut(s)),
+    }
+    let origine = e.reglages.lock().unwrap().origine.clone().unwrap_or_else(|| "jeton".into());
+    adopter_depot(&e, depot, origine)
 }
 
 /// Crée un dépôt sur le compte connecté. Un jeton limité n'en a pas le droit : l'interface propose alors la page de GitHub.
@@ -153,14 +168,21 @@ async fn deconnecter(e: State<'_, Etat>) -> Res<()> {
 
 /// Une demande au moteur de l'archive chiffrée. Le moteur refuse les noms qu'il ne connaît pas.
 #[tauri::command]
-async fn moteur(e: State<'_, Etat>, nom: String, donnees: Value) -> Res<Value> { archive::faire(&e.moteur, move |m| m.appeler(&nom, &donnees)).await }
+async fn moteur(e: State<'_, Etat>, nom: String, donnees: Value) -> Res<Value> {
+    archive::faire(&e.moteur, move |m| {
+        let r = m.appeler(&nom, &donnees)?;
+        // Rangés, les fichiers venus de GitHub n'ont plus à rester en clair sur le disque.
+        if nom == "publier" { let _ = std::fs::remove_dir_all(m.hote.travail.join("recus")); }
+        Ok(r)
+    }).await
+}
 
 /// Garde un fichier de GitHub le temps de le ranger dans l'archive. Rend un chemin à donner au moteur.
 #[tauri::command]
-async fn recuperer(app: AppHandle, e: State<'_, Etat>, id: String, origine: Origine, nom: String) -> Res<Choisi> {
+async fn recuperer(app: AppHandle, e: State<'_, Etat>, id: String, origine: Origine, nom: String, sha256: Option<String>) -> Res<Choisi> {
     let travail = e.moteur.hote.travail.join("recus");
     let stop = e.debut(&id);
-    let r = transferts::telecharger(&e.gh, &e.moteur, &origine, &travail, &nom, None, None, &stop, suivi(&app, &id)).await;
+    let r = transferts::telecharger(&e.gh, &e.moteur, &origine, &travail, &nom, sha256.as_deref(), None, &stop, suivi(&app, &id)).await;
     e.fin(&id);
     let p = r?;
     e.choisis.lock().unwrap().insert(p.clone());
@@ -387,7 +409,7 @@ pub fn run() {
             });
         })
         .invoke_handler(tauri::generate_handler![
-            connexion, connecter, creer_depot, deconnecter, pdf, moteur, recuperer, api, texte, telecharger, annuler, montrer, ouvrir, choisir_fichiers, lire_choisi, lire_morceau, envoyer, copier, exporter,
+            connexion, connecter, changer_depot, creer_depot, deconnecter, pdf, moteur, recuperer, api, texte, telecharger, annuler, montrer, ouvrir, choisir_fichiers, lire_choisi, lire_morceau, envoyer, copier, exporter,
             winget_installes, winget_installer, brouillon_ecrire, brouillon_supprimer, brouillons, cache_taille, cache_vider, acces, maj::maj_chercher, maj::maj_telecharger, maj::maj_installer
         ])
         .run(tauri::generate_context!())

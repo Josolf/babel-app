@@ -1,5 +1,6 @@
 import type { Entree } from '../../../noyau/types.ts';
 import { FauxGithub } from './faux-github.ts';
+import { FauxMoteur } from './faux-moteur.ts';
 import { versBase64 } from './images.ts';
 import { Souci, type Avancement, type Connexion, type Pont } from './pont.ts';
 
@@ -8,9 +9,10 @@ const contenu = (chemin: string) => new Uint8Array((window as any).__choix?.[che
 
 /**
  * Le même contrat que Rust, dans un simple navigateur, sur une copie en mémoire du dossier local.
- * ?scenario= vide | nouveau | horsligne | jeton | limite | cinqcents | large | expire | maj | maj-refusee | maj-autorisation
+ * ?scenario= vide | nouveau | chiffree | chiffree-fermee | depot-vide | horsligne | jeton | limite | cinqcents | large | expire | maj | maj-refusee | maj-autorisation
  */
-export async function creerPontDemo(): Promise<Pont & { faux: FauxGithub; journal: string[] }> {
+type Demo = Pont & { faux: FauxGithub; journal: string[]; coffre: FauxMoteur };
+export async function creerPontDemo(): Promise<Demo> {
   const scenario = new URLSearchParams(location.search).get('scenario') ?? '';
   const brut = await (await fetch('/demo/depot.json')).json() as Record<string, string>;
   const octets = (b: string) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
@@ -26,6 +28,10 @@ export async function creerPontDemo(): Promise<Pont & { faux: FauxGithub; journa
   }
   const faux = await FauxGithub.avec(fichiers);
   if (scenario === 'nouveau') faux.depot = 'alice/ailleurs';
+  // Chaque dépôt a son moteur : passer à l'archive chiffrée change de dépôt.
+  const moteurs = new Map<string, FauxMoteur>(), moteurDe = (d: string) => { let m = moteurs.get(d); if (!m) moteurs.set(d, m = new FauxMoteur()); return m; };
+  let depot = 'camille/babel';
+  if (scenario.startsWith('chiffree')) { const m = moteurDe(depot); m.remplir(fichiers); m.ouverte = scenario === 'chiffree'; }
   const publique = await FauxGithub.avec({ 'README.md': '# Partage\n' }, 'camille/babel-partage');
   let partageExiste = false;
   const images = new Map<string, string>();
@@ -54,13 +60,14 @@ export async function creerPontDemo(): Promise<Pont & { faux: FauxGithub; journa
   const brouillons = new Map<string, unknown>(Object.entries(JSON.parse(sessionStorage.getItem('brouillons') ?? '{}')));
   const sauver = () => sessionStorage.setItem('brouillons', JSON.stringify(Object.fromEntries(brouillons)));
   faux.avant = (m, c) => {
+    if (scenario === 'depot-vide' && c.includes('/git/trees/main')) return { statut: 409, corps: {}, hors_ligne: false, date: 0 };
     if (scenario === 'jeton') return { statut: 401, corps: {}, hors_ligne: false, date: 0 };
     if (scenario === 'limite') return { statut: 403, corps: {}, hors_ligne: false, date: 0, reste: 0, reprise: Math.floor(Date.now() / 1000) + 1800 };
     if ((scenario === 'horsligne' || sessionStorage.getItem('coupe')) && !(m === 'GET' && c.includes('/git/trees/main'))) throw { genre: 'hors_ligne', code: 'injoignable' };
   };
   (window as any).__publique = publique;
-  const pont: Pont & { faux: FauxGithub; journal: string[] } = {
-    faux, journal,
+  const pont: Demo = {
+    faux, journal, get coffre() { return moteurDe(depot); },
     async api(m, c, corps, cacheDabord) {
       if (cacheDabord) throw { genre: 'absent', code: 'rienEnCache' };
       if (c.startsWith('repos/camille/babel-partage')) {
@@ -72,20 +79,34 @@ export async function creerPontDemo(): Promise<Pont & { faux: FauxGithub; journa
       return scenario === 'horsligne' ? { ...r, hors_ligne: true, date: Math.floor(Date.now() / 1000) - 86_400 } : r;
     },
     texte: (sha, depot) => (depot?.endsWith('-partage') ? publique : faux).texte(sha),
-    async connexion(): Promise<Connexion> { return { depot: 'camille/babel', partage: 'camille/babel-partage', connecte, origine: connecte ? 'jeton' : null, gh: scenario !== 'nouveau' && !this.telephone }; },
+    async connexion(): Promise<Connexion> { return { depot, partage: 'camille/babel-partage', connecte, origine: connecte ? 'jeton' : null, gh: scenario !== 'nouveau' && !this.telephone }; },
     async connecter(jeton, depot) {
       await pause(150);
       if (jeton === 'mauvais') throw { genre: 'jeton', code: 'jetonExpire' };
       if (scenario === 'nouveau' && !depot) throw { genre: 'depot_absent', code: 'depotAbsent', valeur: 'alice/babel' };
       connecte = true;
     },
-    async creerDepot(nom, pub) { if (pub && scenario !== 'refus') { partageExiste = true; journal.push(`depot public ${nom}`); return `camille/${nom}`; } throw { genre: 'refuse', code: 'jetonSansCreation' }; },
+    moteur: (nom, d) => moteurDe(depot).appeler(nom, structuredClone(d)) as Promise<never>,
+    async recuperer(r) {
+      journal.push(`recuperer ${r.nom}`); await secousse(r.id, 1e6);
+      const chemin = `C:\\Temp\\${r.nom}`, taille = r.origine.type === 'release' ? faux.releases.flatMap((x) => x.assets).find((a) => a.id === (r.origine as { fichier: number }).fichier)?.size ?? 1e6 : 1e6;
+      moteurDe(depot).choisis.set(chemin, { taille, octets: null });
+      return { chemin, nom: r.nom, taille };
+    },
+    urlArchive: (jeton, id, nom) => moteurDe(depot).url(jeton, id, nom),
+    async changerDepot(d) { journal.push(`depot ${d}`); depot = d; },
+    async creerDepot(nom, pub) { if (!pub && scenario === 'creation') return `camille/${nom}`; if (pub && scenario !== 'refus') { partageExiste = true; journal.push(`depot public ${nom}`); return `camille/${nom}`; } throw { genre: 'refuse', code: 'jetonSansCreation' }; },
     async deconnecter() { connecte = false; },
     async telecharger(t) { journal.push(`telecharger ${t.nom}`); await secousse(t.id, t.taille ?? 1e6); return `C:\\Téléchargements\\${t.nom}`; },
     async annuler(id) { annules.add(id); },
     async montrer(c) { journal.push(`montrer ${c}`); },
     async ouvrir(u) { journal.push(`ouvrir ${u}`); },
-    async choisirFichiers() { if ((window as any).__choix) return Object.entries((window as any).__choix as Record<string, number[]>).map(([nom, o]) => ({ chemin: `C:\\${nom}`, nom, taille: o.length })); return [{ chemin: 'C:\\petit.txt', nom: 'petit.txt', taille: 5 }, { chemin: 'C:\\gros outil.zip', nom: 'gros outil.zip', taille: 40_000_000 }]; },
+    async choisirFichiers() {
+      const choix = (window as any).__choix as Record<string, number[]> | undefined;
+      const l = choix ? Object.entries(choix).map(([nom, o]) => ({ chemin: `C:\\${nom}`, nom, taille: o.length })) : [{ chemin: 'C:\\petit.txt', nom: 'petit.txt', taille: 5 }, { chemin: 'C:\\gros outil.zip', nom: 'gros outil.zip', taille: 40_000_000 }];
+      for (const f of l) moteurDe(depot).choisis.set(f.chemin, { taille: f.taille, octets: f.taille < 5e6 ? contenu(f.chemin) : null });
+      return l;
+    },
     async lireChoisi(c) { return versBase64(contenu(c)); },
     async lireMorceau(c, a, z) { return contenu(c).slice(a, z); },
     async envoyer(e) { journal.push(`envoyer ${e.nom}`); await secousse(e.id, 40_000_000); const nom = e.nom.replace(/ /g, '-'); faux.releases.find((r) => r.id === e.release)!.assets.push({ id: Date.now(), name: nom, size: 40_000_000, digest: '' }); return { id: 1, nom, taille: 40_000_000, sha256: 'a'.repeat(64) }; },

@@ -1,7 +1,7 @@
 /** Essai complet sur le vrai GitHub, dans un dépôt jetable : node tests/reel/github.ts proprietaire/nom-test */
 import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
-import { amorcer, examiner } from '../../app/src/coeur/amorce.ts';
+import { examiner } from '../../app/src/coeur/amorce.ts';
 import { charger } from '../../app/src/coeur/depot.ts';
 import { changerEtat, Conflit, enregistrer, supprimer, type Fiche } from '../../app/src/coeur/operations.ts';
 import type { PontApi } from '../../app/src/coeur/pont.ts';
@@ -17,7 +17,7 @@ const pont: PontApi = {
 };
 const etat = await examiner(pont, depot);
 console.log('état du dépôt :', etat);
-if (etat === 'vide') await amorcer(pont, depot);
+if (etat !== 'babel') throw new Error('Ce dépôt doit déjà contenir une bibliothèque en clair : y copier « exemple/ ».');
 const guide = 'Un guide assez long pour être un vrai guide, avec tout ce qu’il faut savoir. '.repeat(3);
 const base: Fiche = { id: 'essai-reel', categorie: 'scripts', guide: `${guide}\n\n![Un point](images/01-point.gif)`, fichiers: [],
   images: [{ nom: '01-point.gif', taille: 42, base64: 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' }],

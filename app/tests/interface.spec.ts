@@ -31,7 +31,13 @@ test('C1 : recherche depuis n’importe quelle page, sans accent, avec une faute
 
 test('C2 : 500 fiches restent fluides', async ({ page }) => {
   await ouvrir(page, 'recherche', 'cinqcents');
-  await expect(page.locator('.carte')).toHaveCount(502);
+  await expect(page.getByText('502 fiches')).toBeVisible();
+  // Seul ce qui est à l'écran, ou juste autour, existe dans la page.
+  expect(await page.locator('.carte').count()).toBeLessThanOrEqual(180);
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await expect(page.locator('.cartes').last().locator('.carte').last()).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(page.locator('.cartes').last().locator('.carte')).toHaveCount(0);
   const ms = await page.evaluate(async () => {
     const i = document.querySelector('input[type=search]') as HTMLInputElement, t = performance.now();
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(i, 'routeur'); i.dispatchEvent(new Event('input', { bubbles: true }));

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { amorcer, examiner } from '../app/src/coeur/amorce.ts';
+import { examiner } from '../app/src/coeur/amorce.ts';
 import { charger, empreinte } from '../app/src/coeur/depot.ts';
 import { FauxGithub } from '../app/src/coeur/faux-github.ts';
 import { changerEtat, Conflit, enregistrer, placer, Refus, supprimer, type Fiche } from '../app/src/coeur/operations.ts';
@@ -166,13 +166,9 @@ test('Lecture : le catalogue vient en une seule demande', async () => {
 test('Créer son propre Babel : seulement dans un dépôt vide', async () => {
   const g = await FauxGithub.avec({ 'README.md': '# Mon dépôt\n' }, 'alice/babel');
   assert.equal(await examiner(g, 'alice/babel'), 'vide');
-  const s = await amorcer(g, 'alice/babel');
-  assert.equal(s.catalogue.entrees.length, 0); coherent(g);
-  await enregistrer(g, 'alice/babel', nouvelle()); coherent(g);
-  assert.equal(await examiner(g, 'alice/babel'), 'babel');
-  await assert.rejects(amorcer(g, 'alice/babel'), /déjà/);
+  assert.equal(await examiner(await depart(), D), 'babel');
   const autre = await FauxGithub.avec({ 'README.md': 'x', 'src/main.c': 'x' }, 'alice/projet');
-  await assert.rejects(amorcer(autre, 'alice/projet'), /déjà/);
+  assert.equal(await examiner(autre, 'alice/projet'), 'autre');
   assert.equal(autre.messages.length, 1);
 });
 

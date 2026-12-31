@@ -1,5 +1,5 @@
 import type { Catalogue, Entree } from './types.ts';
-import { infosCategorie } from './categories.ts';
+import { infosCategorie, lignee } from './categories.ts';
 import { depotDe } from './types.ts';
 
 export const simplifier = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -27,13 +27,14 @@ interface Fiche<E extends Entree> { entree: E; champs: { mots: string[]; poids: 
 export type Index<E extends Entree = Entree> = Fiche<E>[];
 
 export function preparer<E extends Entree>(entrees: E[], categories?: Catalogue['categories']): Index<E> {
+  const catalogue = categories ? { entrees, categories } : undefined;
   return entrees.map((e) => ({
     entree: e,
     champs: [
       { mots: simplifier(`${e.titre} ${e.id}`).split(' '), poids: 10 },
       { mots: e.etiquettes.flatMap((t) => simplifier(t).split(' ')), poids: 6 },
       { mots: simplifier(e.resume).split(' '), poids: 3 },
-      { mots: simplifier(`${infosCategorie(e.categorie, categories ? { entrees, categories } : undefined).nom} ${e.source.type === 'winget' ? e.source.id : ''} ${depotDe(e.source) ?? ''}`).split(' '), poids: 2 },
+      { mots: simplifier(`${lignee(e.categorie).map((c) => infosCategorie(c, catalogue).nom).join(' ')} ${e.source.type === 'winget' ? e.source.id : ''} ${depotDe(e.source) ?? ''}`).split(' '), poids: 2 },
     ],
   }));
 }
@@ -54,12 +55,19 @@ function note(mot: string, cible: string): number {
 export function chercher<E extends Entree>(index: Index<E>, requete: string): E[] {
   const mots = simplifier(requete).split(' ').filter(Boolean);
   if (!mots.length) return index.map((f) => f.entree);
+  // Un même mot revient dans des centaines de fiches : il n'est comparé qu'une fois.
+  const notes = mots.map(() => new Map<string, number>());
   const resultats: { e: E; n: number }[] = [];
   for (const f of index) {
     let total = 0;
-    for (const m of mots) {
+    for (const [k, m] of mots.entries()) {
       let meilleur = 0;
-      for (const c of f.champs) for (const cible of c.mots) meilleur = Math.max(meilleur, note(m, cible) * c.poids);
+      const vues = notes[k]!;
+      for (const c of f.champs) for (const cible of c.mots) {
+        let n = vues.get(cible);
+        if (n === undefined) { n = note(m, cible); vues.set(cible, n); }
+        if (n * c.poids > meilleur) meilleur = n * c.poids;
+      }
       if (!meilleur) { total = 0; break; }
       total += meilleur;
     }

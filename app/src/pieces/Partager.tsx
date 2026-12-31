@@ -8,14 +8,15 @@ import { useBabel, useImages } from '../contexte.tsx';
 import { imagesDuReadme, type Readme } from '../coeur/distant.ts';
 import { octets } from '../coeur/format.ts';
 import { aRelire, fichiersDe, lienPublic, listePartagee, partager, retirer, type FichierAPartager } from '../coeur/partage.ts';
+import type { Lue } from '../coeur/archive.ts';
 import { souci, type Piece } from '../coeur/pont.ts';
 import { Document, pageHtml, type LienFichier } from './Document.tsx';
 import { Copier } from './Guide.tsx';
 
 const pret = async (n: HTMLElement) => { await Promise.all([...n.querySelectorAll('img')].map((i) => i.decode().catch(() => {}))); await document.fonts.ready; };
 
-export function Partager({ e, guide, readme, fermer }: { e: Entree; guide: string; readme: Readme | null; fermer: () => void }) {
-  const { pont, connexion, etat, avis, transferer, avancements } = useBabel();
+export function Partager({ e, lue, guide, readme, fermer }: { e: Entree; lue: Lue; guide: string; readme: Readme | null; fermer: () => void }) {
+  const { pont, connexion, archive, avis, transferer, avancements } = useBabel();
   const image = useImages();
   const d = useRef<HTMLDialogElement>(null), papier = useRef<HTMLDivElement>(null);
   const [fichiers, setFichiers] = useState<FichierAPartager[] | null>(null);
@@ -32,7 +33,7 @@ export function Partager({ e, guide, readme, fermer }: { e: Entree; guide: strin
   useEffect(() => {
     let vivant = true;
     void (async () => {
-      const [f, l, p] = await Promise.allSettled([fichiersDe(pont, connexion.depot, e, etat!.arbre), listePartagee(pont, connexion.partage), source ? pont.api('GET', `repos/${source}`) : Promise.resolve(null)]);
+      const [f, l, p] = await Promise.allSettled([fichiersDe(pont, connexion.depot, archive, lue), listePartagee(pont, connexion.partage), source ? pont.api('GET', `repos/${source}`) : Promise.resolve(null)]);
       if (!vivant) return;
       setFichiers(f.status === 'fulfilled' ? f.value : []);
       if (l.status === 'fulfilled' && l.value.some((x) => x.id === e.id)) setLien(lienPublic(connexion.partage, e.id));
@@ -40,7 +41,7 @@ export function Partager({ e, guide, readme, fermer }: { e: Entree; guide: strin
       setDepotPrive(!!source && !(p.status === 'fulfilled' && p.value?.corps?.private === false));
     })();
     return () => { vivant = false; };
-  }, [pont, connexion, e, etat, source]);
+  }, [pont, connexion, e, lue, archive, source]);
 
   const nom = e.id;
   const total = (fichiers ?? []).reduce((s, f) => s + f.taille, 0);
@@ -62,7 +63,7 @@ export function Partager({ e, guide, readme, fermer }: { e: Entree; guide: strin
 
   async function zip() {
     const pieces: Piece[] = [];
-    for (const i of e.images) { const n = etat!.arbre.get(`${e.categorie}/${e.id}/images/${i.nom}`); if (n) pieces.push({ nom: `images/${i.nom}`, origine: { type: 'blob', sha: n.sha } }); }
+    for (const i of lue.images) pieces.push({ nom: `images/${i.nom}`, origine: archive.origine(e, i) });
     const distantes = new Map<string, string>();
     if (readme) for (const [k, i] of imagesDuReadme(readme).entries()) { const f = `images/readme-${k + 1}.${i.chemin.split('.').pop()}`; distantes.set(i.chemin, f); pieces.push({ nom: f, origine: { type: 'blob', sha: i.sha, depot: readme.depot } }); }
     const vus = new Set<string>();

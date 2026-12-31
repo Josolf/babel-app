@@ -2,7 +2,7 @@ import { langue, t } from '../../../noyau/textes.ts';
 /** Tout ce que l'interface peut demander au système. Mis en œuvre par Rust, ou par une démonstration dans un navigateur. */
 export interface Reponse { statut: number; corps: any; hors_ligne: boolean; date: number; reprise?: number | null; reste?: number | null }
 export interface Connexion { depot: string; partage: string; connecte: boolean; origine: 'jeton' | 'gh' | null; gh: boolean }
-export type Origine = { type: 'blob'; sha: string; depot?: string } | { type: 'release'; depot: string; fichier: number } | { type: 'source'; depot: string };
+export type Origine = { type: 'blob'; sha: string; depot?: string } | { type: 'release'; depot: string; fichier: number } | { type: 'source'; depot: string } | { type: 'archive'; id: string; jeton: string; nom: string };
 export interface Envoye { id: number; nom: string; taille: number; sha256: string }
 export interface Choisi { chemin: string; nom: string; taille: number }
 export interface Avancement { id: string; recu: number; total: number | null }
@@ -50,6 +50,14 @@ export interface Pont extends PontApi {
   /** `depot` : pour une image d'un autre dépôt que l'archive. */
   urlImage(sha: string, nom: string, depot?: string): string;
   suivre(f: (a: Avancement) => void): () => void;
+  /** Une demande au moteur de l'archive chiffrée. */
+  moteur(nom: string, donnees?: object): Promise<any>;
+  /** Garde un fichier de GitHub sur l'appareil, le temps de le ranger dans l'archive chiffrée. */
+  recuperer(d: { id: string; origine: Origine; nom: string; sha256?: string | null }): Promise<Choisi>;
+  /** L'image d'une fiche chiffrée. `nom` : son chemin dans la fiche. */
+  urlArchive(jeton: string, id: string, nom: string): string;
+  /** Passe à un autre dépôt du même compte, avec le jeton déjà donné. */
+  changerDepot(depot: string): Promise<void>;
 }
 
 export type Genre = 'hors_ligne' | 'jeton' | 'refuse' | 'limite' | 'introuvable' | 'conflit' | 'saisie' | 'annule' | 'corrompu' | 'a_rechoisir' | 'autorisation' | 'autre' | (string & {});

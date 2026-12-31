@@ -1,6 +1,6 @@
 import { t } from './textes.ts';
 import { parse, stringify } from 'yaml';
-import type { Element, Entete, Entree, FichierRelease, Image, Parcours, Probleme, Source } from './types.ts';
+import type { Element, Entete, Entree, Etape, FichierRelease, Image, Parcours, Probleme, Source } from './types.ts';
 import { LISTE_SALLES, estSalle } from './salles.ts';
 import { depotDe, EXTENSIONS_IMAGE, ID_VALIDE, LIMITE_PETIT_FICHIER } from './types.ts';
 import { categorieValide, veutDesCaptures } from './categories.ts';
@@ -21,7 +21,7 @@ export function decouper(texte: string): { donnees: Record<string, unknown>; gui
 }
 
 export function composer(entete: Partial<Entete>, guide: string): string {
-  const ordre: (keyof Entete)[] = ['titre', 'resume', 'etiquettes', 'etat', 'source', 'partage', 'licence', 'ajoute_le', 'verifie_le', 'voir_aussi', 'salle'];
+  const ordre: (keyof Entete)[] = ['titre', 'resume', 'etiquettes', 'etat', 'source', 'partage', 'licence', 'ajoute_le', 'verifie_le', 'voir_aussi', 'salle', 'etapes'];
   const objet: Record<string, unknown> = {};
   for (const cle of ordre) {
     const v = entete[cle];
@@ -97,6 +97,26 @@ export function liens(guide: string): { image: boolean; texte: string; cible: st
   return resultat;
 }
 
+/** La fiche où mène un lien : « fiche:mon-id », ou « ../mon-id/README.md » quel que soit le nombre de dossiers traversés. */
+export function ficheVisee(cible: string): string | null {
+  const net = cible.split('#')[0]!;
+  return /^fiche:([a-z0-9-]+)$/.exec(net)?.[1] ?? /^(?:\.\.\/){1,9}(?:[a-z0-9-]+\/)*([a-z0-9-]+)(?:\/(?:README\.md)?)?$/.exec(net)?.[1] ?? null;
+}
+
+function lireEtapes(v: unknown, ids: ReadonlySet<string> | undefined, erreur: (m: string) => void): Etape[] {
+  const etapes: Etape[] = [], vus = new Set<string>();
+  for (const e of Array.isArray(v) ? v as Record<string, unknown>[] : []) {
+    const fiches = (Array.isArray(e?.fiches) ? e.fiches : []).map(texteDe).filter(Boolean);
+    for (const f of fiches) {
+      if (ids && !ids.has(f)) erreur(t.controle.etapeFicheInconnue(texteDe(e.titre), f));
+      if (vus.has(f)) erreur(t.controle.ficheCiteeDeuxFois(f));
+      vus.add(f);
+    }
+    etapes.push({ titre: texteDe(e?.titre) || t.controle.etape, fiches });
+  }
+  return etapes;
+}
+
 /** Une adresse mal écrite, comme « %zz », est gardée telle quelle au lieu de faire tomber la page. */
 export const decoder = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 
@@ -105,7 +125,9 @@ const nomLisible = (fichier: string) =>
 
 export interface Contexte {
   /** Identifiants des autres fiches, pour vérifier « voir_aussi » ; absent = pas de vérification. */
-  ids?: Set<string>;
+  ids?: ReadonlySet<string>;
+  /** L'archive chiffrée range elle-même les gros fichiers. */
+  sansLimite?: boolean;
 }
 
 /**
@@ -146,6 +168,8 @@ export function lireFiche(categorie: string, id: string, texte: string, elements
   const etiquettes = liste('etiquettes'), voir_aussi = liste('voir_aussi');
   if (contexte.ids) for (const autre of voir_aussi) if (!contexte.ids.has(autre)) erreur(t.controle.voirAussiCiteFicheInconnue(autre));
 
+  const etapes = donnees.etapes === undefined || donnees.etapes === null ? undefined : lireEtapes(donnees.etapes, contexte.ids, erreur);
+
   const date = (cle: string): string | undefined => {
     const v = texteDe(donnees[cle]);
     if (!v) return;
@@ -169,22 +193,22 @@ export function lireFiche(categorie: string, id: string, texte: string, elements
       continue;
     }
     if (cible.startsWith('#') || /^(https?|mailto):/i.test(cible)) continue;
+    const autre = ficheVisee(cible);
+    if (autre) {
+      if (contexte.ids && !contexte.ids.has(autre)) erreur(t.controle.lienMeneFicheInconnue(cible), chemin, ligne);
+      else if (autre !== id) versFiches.add(autre);
+      continue;
+    }
     if (/^[a-z][a-z0-9+.-]*:/i.test(cible)) { erreur(t.controle.typeLienRefuse(cible), chemin, ligne); continue; }
     const net = cible.split('#')[0]!;
-    // Seule sortie permise du dossier : vers une autre fiche.
-    const autre = /^(?:\.\.\/([a-z0-9-]+)|\.\.\/\.\.\/([a-z0-9-]+)\/([a-z0-9-]+))(?:\/(?:README\.md)?)?$/.exec(net);
-    if (autre) {
-      const idAutre = autre[3] ?? autre[1]!;
-      if (contexte.ids && !contexte.ids.has(idAutre)) erreur(t.controle.lienMeneFicheInconnue(cible), chemin, ligne);
-      else if (idAutre !== id) versFiches.add(idAutre);
-    } else if (net.includes('..') || net.startsWith('/') || net.includes('\\')) erreur(t.controle.lienSortDossierFiche(cible), chemin, ligne);
+    if (net.includes('..') || net.startsWith('/') || net.includes('\\')) erreur(t.controle.lienSortDossierFiche(cible), chemin, ligne);
     else if (!presents.has(net)) erreur(t.controle.fichierIntrouvable(cible), chemin, ligne);
   }
 
   const images: Image[] = [];
   const fichiers: Entree['fichiers'] = [];
   for (const e of [...elements].sort((a, b) => (a.chemin < b.chemin ? -1 : a.chemin > b.chemin ? 1 : 0))) {
-    if (e.taille > LIMITE_PETIT_FICHIER) erreur(t.controle.moDela5MoFichier((e.taille / 1048576).toFixed(1)), `${categorie}/${id}/${e.chemin}`);
+    if (!contexte.sansLimite && e.taille > LIMITE_PETIT_FICHIER) erreur(t.controle.moDela5MoFichier((e.taille / 1048576).toFixed(1)), `${categorie}/${id}/${e.chemin}`);
     if (/^images\/[^/]+$/.test(e.chemin)) {
       const nom = e.chemin.slice(7);
       if (!EXTENSIONS_IMAGE.test(nom)) erreur(t.controle.pasImageWebpPngJpg, `${categorie}/${id}/${e.chemin}`);
@@ -206,12 +230,12 @@ export function lireFiche(categorie: string, id: string, texte: string, elements
   const entree: Entree = {
     id, categorie, titre, resume, etiquettes, etat: etat as Entree['etat'], source: source!, partage: partage as Entree['partage'],
     ...(licence ? { licence } : {}), ...(ajoute_le ? { ajoute_le } : {}), ...(verifie_le ? { verifie_le } : {}),
-    voir_aussi, ...(salle ? { salle } : {}), images, fichiers, liens: [...versFiches].sort(), manques,
+    voir_aussi, ...(salle ? { salle } : {}), ...(etapes?.length ? { etapes } : {}), images, fichiers, liens: [...versFiches].sort(), manques,
   };
   return { entree, guide, problemes };
 }
 
-export function lireParcours(id: string, texte: string, ids?: Set<string>): { parcours?: Parcours; guide: string; problemes: Probleme[] } {
+export function lireParcours(id: string, texte: string, ids?: ReadonlySet<string>): { parcours?: Parcours; guide: string; problemes: Probleme[] } {
   const chemin = `parcours/${id}.md`;
   const problemes: Probleme[] = [];
   const erreur = (message: string) => { problemes.push({ niveau: 'erreur', chemin, message }); };
@@ -224,18 +248,8 @@ export function lireParcours(id: string, texte: string, ids?: Set<string>): { pa
   if (!resume) erreur(t.controle.champResumeObligatoire);
   if (donnees.etiquettes !== undefined && !Array.isArray(donnees.etiquettes)) erreur(t.controle.etiquettesDoitEtreListeB);
   const etiquettes = Array.isArray(donnees.etiquettes) ? [...new Set(donnees.etiquettes.map(texteDe).filter(Boolean))] : [];
-  const etapes: Parcours['etapes'] = [];
-  const vus = new Set<string>();
-  for (const e of Array.isArray(donnees.etapes) ? donnees.etapes as Record<string, unknown>[] : []) {
-    const fiches = (Array.isArray(e?.fiches) ? e.fiches : []).map(texteDe).filter(Boolean);
-    for (const f of fiches) {
-      if (ids && !ids.has(f)) erreur(t.controle.etapeFicheInconnue(texteDe(e.titre), f));
-      if (vus.has(f)) erreur(t.controle.ficheCiteeDeuxFois(f));
-      vus.add(f);
-    }
-    etapes.push({ titre: texteDe(e?.titre) || t.controle.etape, fiches });
-  }
-  if (!vus.size) erreur(t.controle.etapesDoitCiterMoinsFiche);
+  const etapes = lireEtapes(donnees.etapes, ids, erreur);
+  if (!etapes.some((e) => e.fiches.length)) erreur(t.controle.etapesDoitCiterMoinsFiche);
   if (problemes.length) return { guide, problemes };
   return { parcours: { id, titre, resume, ...(etiquettes.length ? { etiquettes } : {}), etapes }, guide, problemes };
 }

@@ -35,5 +35,9 @@ export const pontTauri: Pont = {
   majTelecharger: () => invoke('maj_telecharger'),
   majInstaller: () => invoke('maj_installer'),
   urlImage: (sha, nom, depot) => `http://babel.localhost/${depot ? `${depot}/` : ''}${sha}.${extension(nom)}`,
+  moteur: (nom, donnees) => invoke('moteur', { nom, donnees: donnees ?? {} }),
+  recuperer: (d) => invoke('recuperer', { sha256: null, ...d }),
+  urlArchive: (jeton, id, nom) => `http://babel.localhost/a/${[jeton, id, ...nom.split('/')].map(encodeURIComponent).join('/')}`,
+  changerDepot: (depot) => invoke('changer_depot', { depot }),
   suivre: (f) => { const fin = listen<Avancement>('avancement', (e) => f(e.payload)); return () => { void fin.then((x) => x()); }; },
 };

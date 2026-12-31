@@ -1,11 +1,12 @@
 import { t } from '../../../noyau/textes.ts';
 import { rattraper, type Illisible } from '../../../noyau/rattraper.ts';
 import type { Catalogue } from '../../../noyau/types.ts';
+import type { Chiffree } from './archive.ts';
 import { demander, Souci, type PontApi } from './pont.ts';
 
 export interface Noeud { sha: string; taille: number }
 export type Arbre = Map<string, Noeud>;
-export interface Instantane { arbre: Arbre; catalogue: Catalogue; horsLigne: boolean; date: number; illisibles: Illisible[] }
+export interface Instantane { arbre: Arbre; catalogue: Catalogue; horsLigne: boolean; date: number; illisibles: Illisible[]; /** Ce qu'une archive chiffrée ajoute. */ chiffree?: Chiffree }
 
 /** `null` supprime le fichier ; `sha` réutilise un contenu déjà présent. */
 export type Contenu = { texte: string } | { base64: string } | { sha: string } | null;

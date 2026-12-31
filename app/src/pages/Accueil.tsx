@@ -1,31 +1,35 @@
 import { t } from '../../../noyau/textes.ts';
 import { CircleDashed, Library } from 'lucide-react';
 import { useMemo } from 'react';
-import { infosCategorie, listeCategories } from '../../../noyau/categories.ts';
+import { estDans, infosCategorie, listeCategories } from '../../../noyau/categories.ts';
 import { cleDeVue, vues } from '../../../noyau/parcours.ts';
 import { useBabel } from '../contexte.tsx';
 import { Carte } from '../pieces/Carte.tsx';
+import { ancienDepot } from '../coeur/conversion.ts';
 import { Icone } from '../pieces/Icone.tsx';
+import { compter, MenuRayons } from '../pieces/Rayons.tsx';
 import { MaTour, useImageTour, useTour } from '../pieces/Tour.tsx';
 import { versRecherche } from '../route.ts';
 
 const PAR_RAYON = 12;
 
 export function Accueil() {
-  const { etat } = useBabel();
+  const { etat, coffre } = useBabel();
   const c = etat!.catalogue;
   const visibles = useMemo(() => vues(c).filter((e) => e.etat !== 'archive'), [c]);
   const { style, chroma, moment } = useTour(), tour = useImageTour(style, chroma, moment);
   const incompletes = visibles.filter((e) => e.manques.length).length;
-  const rayons = listeCategories(c).map((cat) => ({ cat, fiches: visibles.filter((e) => e.categorie === cat) })).filter((r) => r.fiches.length);
-  const aRemplir = listeCategories(c).filter((cat) => !rayons.some((r) => r.cat === cat));
+  const nombres = useMemo(() => compter(visibles), [visibles]), principaux = useMemo(() => listeCategories(c).filter((x) => !x.includes('/')), [c]);
+  const rayons = principaux.map((cat) => ({ cat, fiches: visibles.filter((e) => estDans(e.categorie, cat)) })).filter((r) => r.fiches.length);
+  const aRemplir = principaux.filter((cat) => !rayons.some((r) => r.cat === cat)), ancien = coffre && ancienDepot.lire();
 
   if (!visibles.length) return (
     <main className="vide">
       <MaTour className="illustre" />
       <h1>{t.accueil.bibliothequeVide}</h1>
       <p>{t.accueil.procedureLogicielModele3dListe}</p>
-      <a className="bouton fort" href="#/nouveau">{t.accueil.ajouterPremiereFiche}</a>
+      {ancien && <a className="bouton fort" href="#/conversion">{t.conversion.reprendre(ancien)}</a>}
+      <a className={`bouton${ancien ? '' : ' fort'}`} href="#/nouveau">{t.accueil.ajouterPremiereFiche}</a>
     </main>
   );
   return (
@@ -38,7 +42,7 @@ export function Accueil() {
       <nav className="menu" aria-label={t.accueil.rayons}>
         <ul>
           <li><a href={`#/${versRecherche({})}`}><Library aria-hidden="true" />{t.accueil.tout}<span>{visibles.length}</span></a></li>
-          {rayons.map(({ cat, fiches }) => <li key={cat}><a href={`#/${versRecherche({ categorie: cat })}`}><Icone de={cat} />{infosCategorie(cat, c).nom}<span>{fiches.length}</span></a></li>)}
+          <MenuRayons catalogue={c} nombres={nombres} />
         </ul>
         {incompletes > 0 && <ul><li><a href={`#/${versRecherche({ filtre: 'a-completer' })}`}><CircleDashed aria-hidden="true" />{t.accueil.aCompleter}<span>{incompletes}</span></a></li></ul>}
       </nav>

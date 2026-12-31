@@ -2,10 +2,10 @@ import { t } from '../../../noyau/textes.ts';
 import { flushSync } from 'react-dom';
 import { Bold, Heading2, ImagePlus, List, ListOrdered, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { decoder, decouper, DEPOT_VALIDE } from '../../../noyau/fiche.ts';
+import { decoder, DEPOT_VALIDE } from '../../../noyau/fiche.ts';
 import { modeleGuide } from '../../../noyau/modeles.ts';
 import { identifiant } from '../../../noyau/recherche.ts';
-import { categorieValide, infosCategorie, listeCategories, sourceProbable } from '../../../noyau/categories.ts';
+import { categorieValide, infosCategorie, listeCategories, parentDe, sourceProbable } from '../../../noyau/categories.ts';
 import { LIMITE_PETIT_FICHIER, type Entete, type FichierRelease, type Probleme, type Source, depotDe } from '../../../noyau/types.ts';
 import { examiner, memoire, nettoyerImage } from '../../../noyau/examiner.ts';
 import { useBabel } from '../contexte.tsx';
@@ -15,10 +15,12 @@ import { aujourdhui, jour, octets } from '../coeur/format.ts';
 import { suivreSaisie } from '../coeur/brouillons.ts';
 import { depuisBase64, nomSuivant, reduire, versBase64 } from '../coeur/images.ts';
 import { lecteurDe } from '../coeur/lecteur.ts';
-import { Conflit, controler, enregistrer, Refus, type Fiche, type Joint } from '../coeur/operations.ts';
+import { Conflit, controler, Refus, type Fiche, type Joint } from '../coeur/operations.ts';
 import { demander, souci, Souci, type Choisi, type Paquet } from '../coeur/pont.ts';
 import { garantirRelease, nettoyerRelease } from '../coeur/releases.ts';
+import { EditerEtapes } from '../pieces/Etapes.tsx';
 import { Guide } from '../pieces/Guide.tsx';
+import { nomDecale } from '../pieces/Rayons.tsx';
 import { aller, type Route } from '../route.ts';
 
 /** Ce qu'un fichier ajouté révèle, par nom de fichier. */
@@ -44,7 +46,7 @@ const RAYON: Record<Source['type'], string> = { github: 'logiciels', winget: 'lo
 const sourceVide = (t: Source['type']): Source => t === 'github' ? { type: t, depot: '' } : t === 'winget' ? { type: t, id: '' } : t === 'lien' ? { type: t, url: '' } : { type: t };
 
 export function Edition({ route }: { route: Route }) {
-  const { etat, pont, connexion, avis } = useBabel();
+  const { etat, pont, archive, avis } = useBabel();
   const modifier = route.page === 'modifier', cle = modifier ? route.id : 'nouveau';
   const [depart, setDepart] = useState<Brouillon | null>(null);
   const [reprise, setReprise] = useState<Brouillon | null>(null);
@@ -53,17 +55,13 @@ export function Edition({ route }: { route: Route }) {
 
   const neuf = useCallback(async (): Promise<Brouillon> => {
     if (!modifier) return { cle, date: 0, fiche: vierge(route.q.get('titre') ?? '', listeCategories(etatInitial.current.catalogue).find((c) => c === route.q.get('categorie')) ?? null), gros: [], relu: false, idFixe: false };
-    const { arbre, catalogue } = etatInitial.current;
-    const e = catalogue.entrees.find((x) => x.id === route.id);
-    const n = e && arbre.get(`${e.categorie}/${e.id}/README.md`);
-    if (!e || !n) throw new Souci('introuvable', t.edition.fichePasDansArchive);
-    const { donnees, guide } = decouper(await pont.texte(n.sha, connexion.depot));
-    const joints = (d: string): Joint[] => [...arbre].filter(([c]) => c.startsWith(`${e.categorie}/${e.id}/${d}/`)).map(([c, x]) => ({ nom: c.slice(`${e.categorie}/${e.id}/${d}/`.length), taille: x.taille, sha: x.sha }));
-    const { titre, resume, etiquettes, etat, source, partage, licence, ajoute_le, verifie_le, voir_aussi, salle } = e;
-    void donnees;
-    const entete: Entete = { titre, resume, etiquettes, etat, source, partage, voir_aussi, ...(licence ? { licence } : {}), ...(ajoute_le ? { ajoute_le } : {}), ...(verifie_le ? { verifie_le } : {}), ...(salle ? { salle } : {}) };
-    return { cle, date: 0, fiche: { id: e.id, categorie: e.categorie, entete, guide, images: joints('images'), fichiers: joints('fichiers'), depart: { categorie: e.categorie, sha: n.sha } }, gros: [], relu: false, idFixe: true };
-  }, [cle, modifier, route.id, pont, connexion.depot]); // eslint-disable-line
+    const { catalogue } = etatInitial.current, connue = catalogue.entrees.find((x) => x.id === route.id);
+    if (!connue) throw new Souci('introuvable', t.edition.fichePasDansArchive);
+    const { entree: e, guide, images, fichiers, secours, version } = await archive.lire(connue), ids = new Set(catalogue.entrees.map((x) => x.id));
+    const { titre, resume, etiquettes, etat, source, partage, licence, ajoute_le, verifie_le, voir_aussi, salle, etapes } = e;
+    const entete: Entete = { titre, resume, etiquettes, etat, source, partage, voir_aussi: voir_aussi.filter((x) => ids.has(x)), ...(etapes ? { etapes: etapes.map((x) => ({ ...x, fiches: x.fiches.filter((y) => ids.has(y)) })) } : {}), ...(licence ? { licence } : {}), ...(ajoute_le ? { ajoute_le } : {}), ...(verifie_le ? { verifie_le } : {}), ...(salle ? { salle } : {}) };
+    return { cle, date: 0, fiche: { id: e.id, categorie: e.categorie, entete, guide, images, fichiers, secours, depart: { categorie: e.categorie, sha: version } }, gros: [], relu: false, idFixe: true };
+  }, [cle, modifier, route.id, archive]); // eslint-disable-line
 
   useEffect(() => {
     let vivant = true;
@@ -95,7 +93,7 @@ export function Edition({ route }: { route: Route }) {
 }
 
 function Formulaire({ depart, modifier }: { depart: Brouillon; modifier: boolean }) {
-  const { etat, pont, connexion, avis, appliquer, avancements, rafraichir } = useBabel();
+  const { etat, pont, archive, coffre, connexion, avis, appliquer, avancements, suivreTravail, rafraichir } = useBabel();
   const [b, setB] = useState(depart);
   const [apercu, setApercu] = useState(false);
   const [occupe, setOccupe] = useState('');
@@ -207,7 +205,7 @@ function Formulaire({ depart, modifier }: { depart: Brouillon; modifier: boolean
     change(nom, `00-couverture.${ext}`);
     return { ...y, fiche: { ...y.fiche, images, guide } };
   });
-  const urlImage = useCallback((nom: string) => { const i = f.images.find((x) => x.nom === nom); return !i ? null : i.sha ? pont.urlImage(i.sha, i.nom) : `data:image/webp;base64,${i.base64}`; }, [f.images, pont]);
+  const urlImage = useCallback((nom: string) => { const i = f.images.find((x) => x.nom === nom); return i ? archive.adresse(f, i) : null; }, [f, archive]);
 
   async function ajouterFichiers() {
     setErreur('');
@@ -218,7 +216,7 @@ function Formulaire({ depart, modifier }: { depart: Brouillon; modifier: boolean
         const { problemes: p, partiel } = await examiner(c.nom, petit ? memoire(depuisBase64(base64)) : lecteurDe(pont, c));
         const constat = p.length || partiel ? { [c.nom]: { messages: [...new Set([...p.map(direProbleme(c.nom)), ...(partiel ? [t.edition.controlePartiel] : [])])], image: petit && /\.(jpe?g|png|webp)$/i.test(c.nom) } } : {};
         majB((y) => ({ ...y, garde: p.length || partiel ? false : y.garde, constats: { ...sansConstat(y.constats, c.nom), ...constat },
-          ...(petit ? { fiche: { ...y.fiche, fichiers: [...y.fiche.fichiers.filter((x) => x.nom !== c.nom), { nom: c.nom, taille: c.taille, base64 }] } } : { gros: [...y.gros.filter((g) => g.chemin !== c.chemin), c] }) }));
+          ...(petit || coffre ? { fiche: { ...y.fiche, fichiers: [...y.fiche.fichiers.filter((x) => x.nom !== c.nom), { nom: c.nom, taille: c.taille, ...(petit ? { base64 } : { chemin: c.chemin }) }] } } : { gros: [...y.gros.filter((g) => g.chemin !== c.chemin), c] }) }));
       }
     } catch (x) { if (souci(x).genre !== 'annule') setErreur(souci(x).message); } finally { setExamen(''); }
   }
@@ -230,15 +228,25 @@ function Formulaire({ depart, modifier }: { depart: Brouillon; modifier: boolean
   }
   const constats = Object.entries(b.constats ?? {}).filter(([nom]) => f.fichiers.some((x) => x.nom === nom) || b.gros.some((x) => x.nom === nom));
 
-  const relecture = useMemo(() => controler(f, catalogue), [f, catalogue]);
+  const retirees = useMemo(() => (etat!.chiffree ? { retirees: etat!.chiffree.corbeille.map((x) => x.carte.id) } : undefined), [etat]);
+  const relecture = useMemo(() => controler(f, catalogue, retirees), [f, catalogue, retirees]);
   const nouvelles = f.images.some((i) => i.base64);
   const manque = s.type === 'github' && !s.depot ? t.edition.donnerAdresseDepotGithubOu : s.type === 'winget' && !s.id ? t.edition.donnerIdentifiantWingetLogiciel : s.type === 'lien' && !/^https:\/\/[^/\s]+\.\S+$/.test(s.url) ? t.edition.donnerAdresseSiteHttps
-    : f.nouvelleCategorie && !categorieValide(f.categorie) ? (f.categorie ? t.edition.nomCategorieDejaPrisPar : t.edition.donnerNomNouvelleCategorie) : !h.titre.trim() ? t.edition.donnerNomFiche : !h.resume.trim() ? t.edition.ecrireLeResume : h.resume.length > 200 ? t.edition.raccourcirResume200Caracteres : nouvelles && !b.relu ? t.edition.relireCapturesPuisCocherCase : constats.length && !b.garde ? t.edition.regarderFichiers : '';
+    : f.nouvelleCategorie && !categorieValide(f.categorie) ? (f.nouvelleCategorie.nom.trim() ? t.edition.nomCategorieDejaPrisPar : t.edition.donnerNomNouvelleCategorie) : !h.titre.trim() ? t.edition.donnerNomFiche : !h.resume.trim() ? t.edition.ecrireLeResume : h.resume.length > 200 ? t.edition.raccourcirResume200Caracteres : nouvelles && !b.relu ? t.edition.relireCapturesPuisCocherCase : constats.length && !b.garde ? t.edition.regarderFichiers : '';
 
   async function publierFiche(base = b) {
     setErreur(''); setProblemes([]); setConflit(null); setOccupe('publier');
     let actuel = base;
     try {
+      if (coffre) {
+        // Une étape sans fiche n'apprend rien : elle ne part pas.
+        const etapes = base.fiche.entete.etapes?.filter((x) => x.fiches.length);
+        const i = await suivreTravail('publication', () => archive.enregistrer({ ...base.fiche, entete: { ...base.fiche.entete, etapes } }));
+        fini.current = true;
+        await pont.brouillonSupprimer(b.cle).catch(() => {});
+        appliquer(i); avis(modifier ? t.edition.modificationsPubliees : t.edition.fichePubliee); aller(`fiche/${base.fiche.id}`);
+        return;
+      }
       const { depot } = connexion, tag = base.fiche.id;
       const avant = controler(base.fiche, catalogue);
       const fautes = avant.problemes.filter((p) => p.niveau === 'erreur');
@@ -256,7 +264,7 @@ function Formulaire({ depart, modifier }: { depart: Brouillon; modifier: boolean
         actuel = { ...actuel, gros: actuel.gros.filter((y) => y.chemin !== g.chemin), fiche: { ...actuel.fiche, entete: { ...actuel.fiche.entete, source } } };
         majB(() => actuel);
       }
-      const i = await enregistrer(pont, depot, actuel.fiche);
+      const i = await archive.enregistrer(actuel.fiche);
       fini.current = true;
       await pont.brouillonSupprimer(b.cle).catch(() => {});
       const src = actuel.fiche.entete.source;
@@ -272,6 +280,7 @@ function Formulaire({ depart, modifier }: { depart: Brouillon; modifier: boolean
   }
   async function abandonner() { fini.current = true; await pont.brouillonSupprimer(b.cle).catch(() => {}); aller(modifier ? `fiche/${f.id}` : ''); }
 
+  const parent = parentDe(f.categorie);
   const envoi = avancements.publication, parcoursActuel = f.parcours !== undefined ? f.parcours : catalogue.parcours.flatMap((p) => p.etapes.filter((e) => e.fiches.includes(f.id)).map((e) => ({ id: p.id, etape: e.titre })))[0] ?? null;
   const vide = !f.guide.replace(/<!--[\s\S]*?-->/g, '').replace(/^#.*$/gm, '').trim();
 
@@ -310,14 +319,15 @@ function Formulaire({ depart, modifier }: { depart: Brouillon; modifier: boolean
           <h2>{t.edition.presentation}</h2>
           <label className="large">{t.edition.nom}{' '}<input value={h.titre} onChange={(e) => majEntete({ titre: e.target.value })} /></label>
           <label className="large">{t.edition.resumePhrase}{' '}<input value={h.resume} onChange={(e) => majEntete({ resume: e.target.value })} aria-describedby="compte" /><small id="compte" className={h.resume.length > 200 ? 'trop' : ''}>{t.edition.sur200(h.resume.length)}</small></label>
-          <label>{t.edition.categorie}{' '}<select value={f.nouvelleCategorie ? '+' : f.categorie} onChange={(e) => (e.target.value === '+' ? maj({ categorie: '', nouvelleCategorie: { nom: '', phrase: '' } }) : maj({ categorie: e.target.value, nouvelleCategorie: undefined }))}>{listeCategories(catalogue).map((c) => <option key={c} value={c}>{infosCategorie(c, catalogue).nom}</option>)}<option value="+">{t.edition.nouvelleCategorie}</option></select></label>
+          <label>{t.edition.categorie}{' '}<select value={f.nouvelleCategorie ? '+' : f.categorie} onChange={(e) => (e.target.value === '+' ? maj({ categorie: '', nouvelleCategorie: { nom: '', phrase: '' } }) : maj({ categorie: e.target.value, nouvelleCategorie: undefined }))}>{listeCategories(catalogue).map((c) => <option key={c} value={c}>{nomDecale(c, catalogue)}</option>)}<option value="+">{t.edition.nouvelleCategorie}</option></select></label>
           {f.nouvelleCategorie && <div className="champs large">
-            <label>{t.edition.nomCategorie}{' '}<input value={f.nouvelleCategorie.nom} placeholder={t.edition.jeuxVideo} onChange={(e) => maj({ categorie: identifiant(e.target.value), nouvelleCategorie: { ...f.nouvelleCategorie!, nom: e.target.value } })} autoFocus /></label>
+            <label>{t.edition.nomCategorie}{' '}<input value={f.nouvelleCategorie.nom} placeholder={t.edition.jeuxVideo} onChange={(e) => maj({ categorie: (parent ? `${parent}/` : '') + identifiant(e.target.value), nouvelleCategorie: { ...f.nouvelleCategorie!, nom: e.target.value } })} autoFocus /></label>
+            {coffre && <label>{t.rayon.dans}{' '}<select value={parent} onChange={(e) => maj({ categorie: (e.target.value ? `${e.target.value}/` : '') + identifiant(f.nouvelleCategorie!.nom) })}><option value="">{t.rayon.aucun}</option>{listeCategories(catalogue).map((c) => <option key={c} value={c}>{nomDecale(c, catalogue)}</option>)}</select></label>}
             <label>{t.edition.quElleContientFacultatif}{' '}<input value={f.nouvelleCategorie.phrase} onChange={(e) => maj({ nouvelleCategorie: { ...f.nouvelleCategorie!, phrase: e.target.value } })} /></label>
           </div>}
           <label>{t.edition.etiquettesSepareesParVirgules}{' '}<input value={etiquettes} list="etiquettes-connues" onChange={(e) => { setEtiquettes(e.target.value); majEntete({ etiquettes: [...new Set(e.target.value.split(',').map((x) => x.trim()).filter(Boolean))] }); }} /></label>
           <details className="large"><summary>{t.edition.plusDeDetails}</summary><div className="champs">
-            <label>{t.edition.parcours}{' '}<select value={parcoursActuel ? `${parcoursActuel.id}\n${parcoursActuel.etape}` : ''} onChange={(e) => { const [id, etape] = e.target.value.split('\n'); maj({ parcours: id && etape ? { id, etape } : null }); }}><option value="">{t.edition.aucun}</option>{catalogue.parcours.map((p) => <optgroup key={p.id} label={p.titre}>{p.etapes.map((e) => <option key={e.titre} value={`${p.id}\n${e.titre}`}>{e.titre}</option>)}</optgroup>)}</select></label>
+            {catalogue.parcours.length > 0 && <label>{t.edition.parcours}{' '}<select value={parcoursActuel ? `${parcoursActuel.id}\n${parcoursActuel.etape}` : ''} onChange={(e) => { const [id, etape] = e.target.value.split('\n'); maj({ parcours: id && etape ? { id, etape } : null }); }}><option value="">{t.edition.aucun}</option>{catalogue.parcours.map((p) => <optgroup key={p.id} label={p.titre}>{p.etapes.map((e) => <option key={e.titre} value={`${p.id}\n${e.titre}`}>{e.titre}</option>)}</optgroup>)}</select></label>}
             <label>{t.edition.etat}{' '}<select value={h.etat} onChange={(e) => majEntete({ etat: e.target.value as Entete['etat'] })}><option value="actif">{t.edition.enService}</option><option value="en-pause">{t.edition.enPause}</option><option value="archive">{t.edition.archive}</option></select></label>
             <label>{t.edition.partage}{' '}<select value={h.partage} onChange={(e) => majEntete({ partage: e.target.value as Entete['partage'] })}><option value="prive">{t.edition.pourMoi}</option><option value="partageable">{t.edition.peutEtrePartage}</option></select></label>
             <label>{t.edition.licence}{' '}<input value={h.licence ?? ''} onChange={(e) => majEntete({ licence: e.target.value })} /></label>
@@ -357,6 +367,8 @@ function Formulaire({ depart, modifier }: { depart: Brouillon; modifier: boolean
             </li>))}</ul>}
           <button type="button" className="bouton" onClick={() => choix.current?.click()}>{t.edition.ajouterDesImages}</button>
         </section>
+
+        {coffre && (h.etapes || f.categorie.split('/')[0] === 'procedures') && <EditerEtapes etapes={h.etapes ?? []} fiches={catalogue.entrees.filter((e) => e.id !== f.id)} change={(etapes) => majEntete({ etapes: etapes.length ? etapes : undefined })} />}
 
         {(s.type === 'fichiers' || f.fichiers.length > 0 || !['logiciels', 'mes-outils', 'sites'].includes(f.categorie)) && <section>
           <h2>{t.edition.fichiers}</h2>

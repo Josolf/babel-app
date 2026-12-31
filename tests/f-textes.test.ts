@@ -7,7 +7,7 @@ import { t } from '../noyau/textes.ts';
 const racine = new URL('..', import.meta.url), lire = (f: string) => readFileSync(new URL(f, racine), 'utf8');
 const fichiers = (d: string, ext: RegExp): string[] => readdirSync(new URL(d, racine), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? fichiers(`${d}/${e.name}`, ext) : ext.test(e.name) ? [`${d}/${e.name}`] : []));
 /** Hors de l'app : l'outil en ligne de commande et la démonstration des essais. Les mots des salles servent à chercher, pas à lire. */
-const SANS = /noyau\/(cli\.ts|textes|salles\.ts)|faux-github|pont-demo/;
+const SANS = /noyau\/(cli\.ts|textes|salles\.ts)|faux-github|faux-moteur|pont-demo/;
 const sources = [...fichiers('app/src', /\.tsx?$/), ...fichiers('noyau', /\.ts$/)].filter((f) => !SANS.test(f));
 
 /** Ce qui ressemble à une phrase sans en être une : réglages techniques, mise en page, noms propres et syntaxe. */
@@ -48,7 +48,7 @@ test('textes : tout ce qui est écrit sert', () => {
 
 test('textes : chaque erreur du système a sa phrase, et Rust comme Kotlin n’envoient que des noms', () => {
   const codes = new Set<string>();
-  for (const f of [...fichiers('app/src-tauri/src', /\.rs$/), ...fichiers('app/android/app/src/main/java', /\.kt$/)]) {
+  for (const f of [...fichiers('moteur/src', /\.rs$/), ...fichiers('app/src-tauri/src', /\.rs$/), ...fichiers('app/android/app/src/main/java', /\.kt$/)]) {
     const s = lire(f).split('#[cfg(test)]')[0]!;
     for (const m of s.matchAll(/(?:Erreur(?:::new)?|Self::new)\("\w+", "([^"]*)"|(?:Erreur|Self)::autre\("([^"]*)"|"code", "([^"]*)"/g)) codes.add((m[1] ?? m[2] ?? m[3])!);
   }

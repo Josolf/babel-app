@@ -47,6 +47,7 @@ fn du_premier_lancement_au_deuxieme_appareil() {
     assert_eq!(f["pieces"], json!([{ "nom": "images/é 1.webp", "taille": 3, "gros": false }, { "nom": "fichiers/gros.bin", "taille": 1_200_000, "gros": true }]));
     assert_eq!(m.image(&format!("{j}/a/images/é 1.webp")).unwrap(), [0, 1, 2]);
     assert!(m.image("x").is_err() && m.image(&format!("{j}/b/images/é 1.webp")).is_err());
+    for (n, v) in [("images/é 1.webp", vec![0, 1, 2]), ("fichiers/gros.bin", vec![7; 1_200_000])] { assert_eq!(m.appeler("empreinte", &json!({ "id": "a", "jeton": j, "nom": n })).unwrap(), babel_moteur::etat::empreinte(&v)); }
     // Rien de changé : rien à redire. Une fiche retirée : seulement son nom.
     let e2 = m.appeler("charger", &json!({ "connu": e["revision"] })).unwrap();
     assert_eq!((e2["complet"].clone(), e2["fiches"].clone(), e2["parties"].clone()), (json!(false), json!([]), json!([])));

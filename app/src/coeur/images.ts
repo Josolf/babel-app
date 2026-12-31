@@ -14,17 +14,22 @@ export function nomSuivant(images: Joint[], base: string): string {
   return `${String(n).padStart(2, '0')}-${base || 'capture'}.webp`;
 }
 
-/** Réduit une capture et la convertit en WebP. Le passage par le canevas retire aussi les métadonnées. */
-export async function reduire(f: Blob): Promise<{ base64: string; taille: number }> {
+/** L'image dessinée sur un canevas, réduite si elle dépasse `cote`. */
+export async function chargerImage(f: Blob, cote: number): Promise<HTMLCanvasElement> {
   let bitmap: ImageBitmap;
   try { bitmap = await createImageBitmap(f); } catch { throw new Souci('saisie', t.images.fichierPasImageLisible); }
-  const r = Math.min(1, COTE_MAX / Math.max(bitmap.width, bitmap.height));
-  const c = document.createElement('canvas');
+  const r = Math.min(1, cote / Math.max(bitmap.width, bitmap.height)), c = document.createElement('canvas');
   c.width = Math.round(bitmap.width * r); c.height = Math.round(bitmap.height * r);
   const x = c.getContext('2d')!;
   x.imageSmoothingQuality = 'high';
   x.drawImage(bitmap, 0, 0, c.width, c.height);
   bitmap.close();
+  return c;
+}
+
+/** Réduit une capture et la convertit en WebP. Le passage par le canevas retire aussi les métadonnées. */
+export async function reduire(f: Blob): Promise<{ base64: string; taille: number }> {
+  const c = await chargerImage(f, COTE_MAX);
   const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/webp', 0.86));
   if (!blob || blob.type !== 'image/webp') throw new Souci('autre', t.images.imagePasPuEtreConvertie);
   const o = new Uint8Array(await blob.arrayBuffer());

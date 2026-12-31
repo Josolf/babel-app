@@ -4,7 +4,10 @@ import { infosCategorie } from '../../../noyau/categories.ts';
 import { depotDe } from '../../../noyau/types.ts';
 import { chercherSecrets } from '../../../noyau/secrets.ts';
 import type { Probleme } from '../../../noyau/types.ts';
-import { publier, type Arbre, type Changements } from './depot.ts';
+import type { Archive, Lue } from './archive.ts';
+import { publier, type Changements, type Instantane } from './depot.ts';
+import { decouper } from '../../../noyau/fiche.ts';
+import type { Entete } from '../../../noyau/types.ts';
 import { cheminDans, imagesDuReadme, type Readme } from './distant.ts';
 import { versBase64 } from './images.ts';
 import { demander, Souci, type Origine, type Pont, type PontApi } from './pont.ts';
@@ -14,8 +17,8 @@ export interface FichierAPartager { nom: string; taille: number; origine: Origin
 export interface Partagee { id: string; titre: string; resume: string; categorie: Entree['categorie'] }
 
 /** Tous les fichiers qu'une fiche propose, avec de quoi les télécharger. */
-export async function fichiersDe(pont: PontApi, depot: string, e: Entree, arbre: Arbre): Promise<FichierAPartager[]> {
-  const liste: FichierAPartager[] = e.fichiers.flatMap((f) => { const n = arbre.get(`${e.categorie}/${e.id}/fichiers/${f.nom}`); return n ? [{ nom: f.nom.split('/').pop()!, taille: f.taille, origine: { type: 'blob', sha: n.sha } as Origine }] : []; });
+export async function fichiersDe(pont: PontApi, depot: string, archive: Archive, { entree: e, fichiers }: Lue): Promise<FichierAPartager[]> {
+  const liste: FichierAPartager[] = fichiers.map((f) => ({ nom: f.nom.split('/').pop()!, taille: f.taille, origine: archive.origine(e, f) }));
   if (e.source.type === 'fichiers') {
     for (const tag of new Set(e.source.fichiers?.map((f) => f.release))) {
       const r = await releaseParNom(pont, depot, tag);
@@ -142,16 +145,23 @@ export async function retirer(pont: PontApi, partage: string, id: string): Promi
   if (r) await demander(pont, 'DELETE', `repos/${partage}/releases/${r.id}`);
 }
 
-/** Copie de secours d'un dépôt externe : son code et les fichiers de sa dernière version, dans une Release de l'archive. */
-export async function secourir(pont: Pont, depot: string, e: Entree, etape: (s: string) => void): Promise<number> {
+/** Copie de secours d'un dépôt externe : son code et les fichiers de sa dernière version, dans la fiche chiffrée ou dans une Release de l'archive. */
+export async function secourir(pont: Pont, depot: string, archive: Archive, e: Entree, etape: (s: string) => void, fini: (i: Instantane | null) => void): Promise<number> {
   if (e.source.type !== 'github') throw new Souci('saisie', t.publication.fichePasDepotGithub);
   const source = e.source.depot, tag = `secours-${e.id}`;
   const version = await dernierRelease(pont, source);
-  const r = await garantirRelease(pont, depot, tag, t.publication.copieDeSecours(e.titre), t.publication.copieDepuis(`https://github.com/${source}`));
   const envois: { nom: string; origine: Origine }[] = [
     { nom: `code-${new Date().toLocaleDateString('sv')}.zip`, origine: { type: 'source', depot: source } },
     ...(version?.assets ?? []).map((a) => ({ nom: `${version!.tag_name}-${a.name}`, origine: { type: 'release', depot: source, fichier: a.id } as Origine })),
   ];
+  if (archive.coffre) {
+    const secours = [];
+    for (const f of envois) { etape(t.publication.copieDe(f.nom)); const c = await pont.recuperer({ id: `secours-${e.id}`, origine: f.origine, nom: f.nom }); secours.push({ nom: f.nom, taille: c.taille, chemin: c.chemin }); }
+    const l = await archive.lire(e), { donnees, guide } = decouper(l.texte);
+    fini(await archive.enregistrer({ id: e.id, categorie: e.categorie, entete: donnees as unknown as Entete, guide, images: l.images, fichiers: l.fichiers, secours, depart: { categorie: e.categorie, sha: l.version } }));
+    return envois.length;
+  }
+  const r = await garantirRelease(pont, depot, tag, t.publication.copieDeSecours(e.titre), t.publication.copieDepuis(`https://github.com/${source}`));
   const deja = new Set(r.assets.map((a) => a.name)), neufs = new Set<string>();
   for (const f of envois) {
     if (deja.has(f.nom)) { neufs.add(f.nom); continue; }
