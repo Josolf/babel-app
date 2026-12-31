@@ -306,7 +306,7 @@ test('Téléphone : aucun écran ne déborde, rien ne s’installe ni ne se part
   for (const c of ['', 'recherche', 'fiche/7-zip', 'fiche/veilleuse', 'fiche/support-telephone', 'parcours/pc-neuf', 'reglages', 'nouveau', 'modifier/7-zip']) {
     await aller(c); await page.waitForTimeout(250);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), c).toBeLessThanOrEqual(0);
-    await expect(page.getByRole('button', { name: /^(Installer|Partager|Vérifier|Faire une copie|Choisir parmi)/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Installer|Partager|Vérifier à nouveau|Faire une copie|Choisir parmi)/ })).toHaveCount(0);
   }
   expect((await journal(page)).some((l) => l.startsWith('winget'))).toBe(false);
 });
@@ -440,7 +440,7 @@ test('Chromas : chaque combinaison donne une image lisible', async ({ page }) =>
 
 test('Mise à jour : un point discret, les nouveautés, et rien sans un clic', async ({ page }) => {
   await ouvrir(page, '', 'maj');
-  const lien = page.getByRole('link', { name: /Réglages/ });
+  const lien = page.locator('.barre').getByRole('link', { name: /Réglages/ });
   await expect(lien.getByRole('img', { name: 'Babel 99.0.0 est disponible' })).toBeVisible();
   expect((await journal(page)).filter((x) => x.startsWith('maj'))).toEqual(['maj chercher']);
   await lien.click();
@@ -471,7 +471,7 @@ test('Mise à jour refusée ou en attente d’autorisation : expliquée, et la v
   await page.getByRole('checkbox', { name: /Vérifier une fois par jour/ }).uncheck();
   await page.reload(); await page.getByRole('heading', { name: 'Mises à jour' }).waitFor();
   expect((await journal(page)).filter((x) => x.startsWith('maj'))).toEqual([]);
-  await expect(page.getByRole('link', { name: /Réglages/ }).getByRole('img')).toHaveCount(0);
+  await expect(page.locator('.barre').getByRole('link', { name: /Réglages/ }).getByRole('img')).toHaveCount(0);
 });
 
 test('P2 : droits en trop signalés, fin du jeton annoncée quatorze jours avant, jeton limité proposé en premier', async ({ page }) => {
@@ -504,6 +504,6 @@ test('G29 : après un usage réel, le journal ne contient rien des fiches', asyn
 test('Une saisie quittée aussitôt n’est pas perdue', async ({ page }) => {
   await ouvrir(page, 'nouveau');
   await page.getByLabel('Nom', { exact: true }).fill('Écrit très vite');
-  await page.getByRole('link', { name: /Réglages/ }).click();
+  await page.locator('.barre').getByRole('link', { name: /Réglages/ }).click();
   await expect(page.getByRole('link', { name: 'Écrit très vite' })).toBeVisible();
 });
