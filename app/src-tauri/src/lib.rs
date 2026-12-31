@@ -155,15 +155,27 @@ async fn creer_depot(e: State<'_, Etat>, nom: String, public: bool, description:
 }
 
 #[tauri::command]
-async fn deconnecter(e: State<'_, Etat>) -> Res<()> {
-    // La clé de l'archive et ses copies quittent aussi l'appareil.
-    archive::faire(&e.moteur, |m| m.appeler("fermer", &Value::Null)).await?;
+async fn deconnecter(e: State<'_, Etat>, garder: Option<bool>) -> Res<()> {
+    // La clé de l'archive et ses copies quittent aussi l'appareil, sauf pour remplacer un jeton expiré.
+    let garder = garder.unwrap_or(false);
+    if !garder { archive::faire(&e.moteur, |m| m.appeler("fermer", &Value::Null)).await?; }
     jeton::oublier()?;
     *e.gh.jeton.write().unwrap() = None;
     *e.gh.acces.write().unwrap() = Acces::default();
     e.reglages.lock().unwrap().origine = None;
-    e.cache.vider()?;
+    if !garder { e.cache.vider()?; }
     e.sauver_reglages()
+}
+
+/// Toute l'archive en clair, dans un dossier choisi. Rend ce dossier, ou rien si la personne a annulé.
+#[tauri::command]
+async fn exporter_clair(app: AppHandle, e: State<'_, Etat>, titre: String, suivi: String) -> Res<Option<Value>> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog().file().set_title(titre).pick_folder(move |f| { let _ = tx.send(f); });
+    let Some(dans) = rx.await.ok().flatten().and_then(|f| f.into_path().ok()) else { return Ok(None) };
+    let b = archive::faire(&e.moteur, move |m| { let a = m.archive()?; m.suivre(&suivi, |s| babel_moteur::export::exporter(&a, &dans, s)) }).await?;
+    e.enregistres.lock().unwrap().insert(b.dossier.clone());
+    Ok(Some(serde_json::json!({ "chemin": b.dossier, "fiches": b.fiches, "fichiers": b.fichiers })))
 }
 
 /// Une demande au moteur de l'archive chiffrée. Le moteur refuse les noms qu'il ne connaît pas.
@@ -413,7 +425,7 @@ pub fn run() {
             });
         })
         .invoke_handler(tauri::generate_handler![
-            connexion, connecter, changer_depot, creer_depot, deconnecter, pdf, moteur, recuperer, api, texte, telecharger, annuler, montrer, ouvrir, choisir_fichiers, lire_choisi, lire_morceau, envoyer, copier, exporter,
+            connexion, connecter, changer_depot, creer_depot, deconnecter, pdf, moteur, exporter_clair, recuperer, api, texte, telecharger, annuler, montrer, ouvrir, choisir_fichiers, lire_choisi, lire_morceau, envoyer, copier, exporter,
             winget_installes, winget_installer, brouillon_ecrire, brouillon_supprimer, brouillons, cache_taille, cache_vider, acces, maj::maj_chercher, maj::maj_telecharger, maj::maj_installer
         ])
         .run(tauri::generate_context!())

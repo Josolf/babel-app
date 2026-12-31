@@ -87,6 +87,7 @@ export async function creerPontDemo(): Promise<Demo> {
       connecte = true;
     },
     moteur: (nom, d) => moteurDe(depot).appeler(nom, structuredClone(d)) as Promise<never>,
+    async exporterClair(_, suivi) { journal.push('exporterClair'); await secousse(suivi, 18); return { chemin: 'C:/demo/Babel en clair', fiches: 18, fichiers: 11 }; },
     async recuperer(r) {
       journal.push(`recuperer ${r.nom}`); await secousse(r.id, 1e6);
       const chemin = `C:\\Temp\\${r.nom}`, taille = r.origine.type === 'release' ? faux.releases.flatMap((x) => x.assets).find((a) => a.id === (r.origine as { fichier: number }).fichier)?.size ?? 1e6 : 1e6;

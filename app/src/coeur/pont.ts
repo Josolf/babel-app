@@ -20,7 +20,8 @@ export interface Pont extends PontApi {
   connexion(): Promise<Connexion>;
   connecter(jeton: string | null, depot?: string): Promise<void>;
   creerDepot(nom: string, publique: boolean): Promise<string>;
-  deconnecter(): Promise<void>;
+  /** `garder` : seulement remplacer le jeton. La clé de l'archive reste sur l'appareil. */
+  deconnecter(garder?: boolean): Promise<void>;
   telecharger(d: { id: string; origine: Origine; nom: string; sha256?: string | null; taille?: number | null }): Promise<string>;
   annuler(id: string): Promise<void>;
   montrer(chemin: string): Promise<void>;
@@ -53,6 +54,8 @@ export interface Pont extends PontApi {
   /** Une demande au moteur de l'archive chiffrée. */
   moteur(nom: string, donnees?: object): Promise<any>;
   /** Garde un fichier de GitHub sur l'appareil, le temps de le ranger dans l'archive chiffrée. */
+  /** Toute l'archive en clair, dans un dossier choisi par la personne. `null` : elle a renoncé. */
+  exporterClair(titre: string, suivi: string): Promise<{ chemin: string; fiches: number; fichiers: number } | null>;
   recuperer(d: { id: string; origine: Origine; nom: string; sha256?: string | null }): Promise<Choisi>;
   /** L'image d'une fiche chiffrée. `nom` : son chemin dans la fiche. */
   urlArchive(jeton: string, id: string, nom: string): string;

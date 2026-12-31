@@ -5,7 +5,7 @@ import { Souci, type Avancement, type Pont } from './pont.ts';
 interface Android { appeler(id: number, nom: string, donnees: string): void }
 type Retour = { bon: unknown } | { genre: string; code: string; valeur?: string };
 
-/** Le téléphone lit, télécharge et modifie les fiches. Installer, partager et faire une copie de secours restent sur le PC. */
+/** Le téléphone lit, télécharge et modifie les fiches. Installer, partager, recopier une ancienne bibliothèque et faire une copie de secours restent sur le PC. */
 export function creerPontAndroid(android: Android): Pont {
   const attentes = new Map<number, { ok: (v: any) => void; non: (e: unknown) => void }>(), suiveurs = new Set<(a: Avancement) => void>();
   let n = 0;
@@ -21,7 +21,7 @@ export function creerPontAndroid(android: Android): Pont {
     texte: (sha, depot) => demander('texte', { sha, ...(depot ? { depot } : {}) }),
     connexion: () => demander('connexion'),
     connecter: (jeton, depot) => demander('connecter', { jeton: jeton ?? '', depot: depot ?? '' }),
-    deconnecter: () => demander('deconnecter'),
+    deconnecter: (garder) => demander('deconnecter', { garder: !!garder }),
     telecharger: (d) => demander('telecharger', d),
     annuler: (id) => demander('annuler', { id }),
     montrer: (chemin) => demander('montrer', { chemin }),
@@ -39,10 +39,11 @@ export function creerPontAndroid(android: Android): Pont {
     brouillons: () => demander('brouillons'),
     brouillonEcrire: (id, contenu) => demander('brouillonEcrire', { id, contenu: contenu as object }),
     brouillonSupprimer: (id) => demander('brouillonSupprimer', { id }),
-    creerDepot: surPc, copier: surPc, exporter: surPc, pdf: surPc, wingetInstalles: surPc, wingetInstaller: surPc,
+    copier: surPc, exporter: surPc, pdf: surPc, wingetInstalles: surPc, wingetInstaller: surPc,
+    creerDepot: (nom, publique) => demander('creerDepot', { nom, public: publique, description: t.pont.descriptionArchive }),
     urlImage: (sha, nom, depot) => `/blob/${depot ? `${depot}/` : ''}${sha}.${nom.split('.').pop()!.toLowerCase()}`,
     moteur: (nom, donnees) => demander('moteur', { nom, donnees: donnees ?? {} }),
-    recuperer: (d) => demander('recuperer', d),
+    recuperer: surPc, exporterClair: surPc,
     urlArchive: (jeton, id, nom) => `/a/${[jeton, id, ...nom.split('/')].map(encodeURIComponent).join('/')}`,
     changerDepot: (depot) => demander('changerDepot', { depot }),
     suivre: (f) => { suiveurs.add(f); return () => { suiveurs.delete(f); }; },

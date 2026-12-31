@@ -1,1 +1,3 @@
+-keep class io.github.josolf.babel.Monde { byte[] rappeler(byte[], byte[], long); }
+-keepclasseswithmembernames,includedescriptorclasses class * { native <methods>; }
 -keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }

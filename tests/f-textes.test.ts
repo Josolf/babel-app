@@ -48,7 +48,7 @@ test('textes : tout ce qui est écrit sert', () => {
 
 test('textes : chaque erreur du système a sa phrase, et Rust comme Kotlin n’envoient que des noms', () => {
   const codes = new Set<string>();
-  for (const f of [...fichiers('moteur/src', /\.rs$/), ...fichiers('app/src-tauri/src', /\.rs$/), ...fichiers('app/android/app/src/main/java', /\.kt$/)]) {
+  for (const f of [...fichiers('moteur/src', /\.rs$/), ...fichiers('app/src-tauri/src', /\.rs$/), ...fichiers('app/android/moteur/src', /\.rs$/), ...fichiers('cli/src', /\.rs$/), ...fichiers('app/android/app/src/main/java', /\.kt$/)]) {
     const s = lire(f).split('#[cfg(test)]')[0]!;
     for (const m of s.matchAll(/(?:Erreur(?:::new)?|Self::new)\("\w+", "([^"]*)"|(?:Erreur|Self)::autre\("([^"]*)"|"code", "([^"]*)"/g)) codes.add((m[1] ?? m[2] ?? m[3])!);
   }
@@ -62,4 +62,9 @@ test('textes : chaque salle, chaque tour et chaque chroma a son nom', async () =
   const { styles } = JSON.parse(lire('app/src/images/tours/tours.json')) as { styles: Record<string, { chromas: string[] }> };
   const egal = (noms: object, attendus: Iterable<string>) => assert.deepEqual(Object.keys(noms).sort(), [...new Set(attendus)].sort());
   egal(t.salles, LISTE_SALLES); egal(t.tours, Object.keys(styles)); egal(t.chromas, Object.values(styles).flatMap((s) => s.chromas));
+});
+
+test('textes : l’outil en ligne de commande a les mêmes messages', async () => {
+  const { messages } = await import('../outils/messages-cli.mjs');
+  assert.equal(lire('cli/src/messages.json').replaceAll('\r', ''), messages(), 'lancer : node outils/messages-cli.mjs');
 });

@@ -51,6 +51,10 @@ function Entretien() {
     <button type="button" className="bouton" disabled={!!occupe} onClick={() => void essayer('verifier', async () => { setAbimees(null); setAbimees((await pont.moteur('verifier', { suivi: 'entretien' }) as { id: string }[]).map((x) => x.id)); })}>{t.entretien.verifier}</button>
     {occupe && a?.total ? <p role="status">{t.entretien.enCours(a.recu, a.total)}</p> : null}
     {abimees && (abimees.length ? <><p className="erreur" role="alert">{t.entretien.abimees(abimees.length)}</p><ul className="puces">{abimees.map((id) => <li key={id}><a href={`#/fiche/${id}`}>{titres.get(id) ?? id}</a></li>)}</ul></> : <p role="status">{t.entretien.toutVaBien}</p>)}
+    <details><summary>{t.entretien.exporter}</summary><div className="confirmer"><p>{t.entretien.aideExporter}</p>
+      {pont.telephone ? <p>{t.entretien.exporterSurPc}</p> : <div><button type="button" className="bouton" disabled={!!occupe} onClick={() => void essayer('exporter', async () => {
+        const r = await pont.exporterClair(t.entretien.choisirDossier, 'entretien'); if (r) avis(t.entretien.exportee(r.fiches), 'info', { nom: t.entretien.ouvrirDossier, faire: () => void pont.montrer(r.chemin) });
+      })}>{t.entretien.exporterMaintenant}</button></div>}</div></details>
     {!pont.telephone && <details><summary>{t.entretien.alleger}</summary><div className="confirmer"><p>{t.entretien.aideAlleger}</p>
       {!confirme ? <div><button type="button" className="bouton" disabled={!!occupe} onClick={() => setConfirme(true)}>{t.entretien.alleger}</button></div> : <><p>{t.entretien.confirmer}</p><div className="actions">
         <button type="button" className="bouton rouge" disabled={!!occupe} onClick={() => void essayer('alleger', async () => { appliquer(await coffre!.demander('alleger', { suivi: 'entretien' })); setConfirme(false); avis(t.entretien.allegee); })}>{t.entretien.allegerMaintenant}</button>

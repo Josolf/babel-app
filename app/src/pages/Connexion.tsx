@@ -9,7 +9,7 @@ const pageJetons = (ou: string) => `https://github.com/settings/personal-access-
 
 export function Connexion({ pont, etat, fini }: { pont: Pont; etat: Etat; fini: () => Promise<void> }) {
   const [jeton, setJeton] = useState('');
-  const [depot, setDepot] = useState('');
+  const ancien = etat.depot.endsWith('/babel') ? '' : etat.depot, [depot, setDepot] = useState(ancien);
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState('');
   const [absent, setAbsent] = useState<{ depot: string; gh: boolean; main: boolean } | null>(null);
@@ -62,7 +62,7 @@ export function Connexion({ pont, etat, fini }: { pont: Pont; etat: Etat; fini: 
         </ol>
         <form onSubmit={(e) => { e.preventDefault(); void connecter(false); }}>
           <label>{t.connexion.jeton}{' '}<input type="password" value={jeton} onChange={(e) => setJeton(e.target.value)} autoComplete="off" spellCheck={false} /></label>
-          <details><summary>{t.connexion.monDepotNeAppellePas}</summary><label>{t.connexion.depot}{' '}<input value={depot} placeholder="compte/nom-du-depot" onChange={(e) => setDepot(e.target.value)} /></label></details>
+          <details open={!!ancien}><summary>{t.connexion.monDepotNeAppellePas}</summary><label>{t.connexion.depot}{' '}<input value={depot} placeholder="compte/nom-du-depot" onChange={(e) => setDepot(e.target.value)} /></label></details>
           <button type="submit" className="bouton fort" disabled={!jeton.trim() || occupe}>{t.connexion.seConnecter}</button>
         </form>
         <p className="aide">{pont.telephone ? t.connexion.jetonResteTelephoneChiffre : t.connexion.jetonResteDansGestionnaireIdentification}</p>

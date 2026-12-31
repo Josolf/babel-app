@@ -461,3 +461,46 @@ fn g13_outil_officiel() {
     } }
     assert!(trouve);
 }
+
+/// Tout ce qui a été confié à l'archive se relit sans elle : textes, liens, fichiers, et noms que Windows refuse.
+#[cfg(feature = "export")]
+#[test]
+fn export_en_clair() {
+    let (d, pc, sortie) = (tempfile::tempdir().unwrap(), Poste::new(), tempfile::tempdir().unwrap());
+    let (a, ph) = creer(Box::new(Dossier::new(d.path())), &pc);
+    let profond = vec!["rayon-au-nom-long"; 12].join("/");
+    let fiche = |id: &str, rayon: &str, texte: &str, pieces: Vec<(&str, Vec<u8>)>| { let mut c = page(id, None, texte, pieces); if let Changement::Fiche { rayon: r, infos, .. } = &mut c { *r = rayon.into(); infos.insert("titre".into(), json!(format!("Titre de {id} <b>"))); } c };
+    let guide = "---\ntitre: Vélo\n---\n\n# Réparer\n\nVoir [l'autre](../con/README.md), ![](images/01.webp) et [le plan](fichiers/LPT1.pdf).\n\n<script>alert(1)</script>\n";
+    a.publier(vec![
+        fiche("velo", "notes", guide, vec![("images/01.webp", vec![7; 3000]), ("fichiers/LPT1.pdf", vec![9; 2_000_000]), ("fichiers/Nul.txt", vec![1]), ("fichiers/nul.txt", vec![2])]),
+        fiche("con", "jeux/aux", "Un texte.", vec![]),
+        fiche("perdue", &profond, "Tout au fond.", vec![(&format!("fichiers/{}.txt", "é".repeat(90)), vec![3])]),
+    ], &muet).unwrap();
+    a.publier(vec![Changement::Rayon { rayon: "jeux/aux".into(), valeur: Some(json!({ "nom": "Jeux d'à côté" })) }], &muet).unwrap();
+    // Avec la phrase seule, sur un autre poste, sans rien écrire dans l'archive.
+    let avant = std::fs::read(d.path().join("tete.age")).unwrap();
+    let b = Archive::ouvrir_phrase(Box::new(Dossier::new(d.path())), Poste::new().hote.clone(), &ph, None).unwrap();
+    let r = babel_moteur::export::exporter(&b, sortie.path(), &muet).unwrap();
+    assert_eq!((r.fiches, r.fichiers), (3, 5));
+    assert_eq!(std::fs::read(d.path().join("tete.age")).unwrap(), avant);
+    let lire = |c: &str| std::fs::read_to_string(r.dossier.join(c)).unwrap_or_else(|e| panic!("{c} : {e}"));
+    let t = lire("notes/velo/README.md");
+    assert!(t.contains("(../../jeux/_aux/_con/README.md)") && t.contains("(images/01.webp)") && t.contains("(fichiers/_LPT1.pdf)") && t.contains("<script>"), "{t}");
+    assert_eq!(std::fs::read(r.dossier.join("notes/velo/fichiers/_LPT1.pdf")).unwrap(), vec![9; 2_000_000]);
+    let h = lire("notes/velo/index.html");
+    assert!(h.contains("../../jeux/_aux/_con/index.html") && !h.contains("<script") && h.contains("Titre de velo &lt;b&gt;") && !h.contains("titre: Vélo"), "{h}");
+    assert_eq!(std::fs::read_dir(r.dossier.join("notes/velo/fichiers")).unwrap().count(), 3);
+    let i = lire("index.html");
+    assert!(i.contains("Jeux d'à côté") && i.contains("jeux/_aux/_con/index.html"), "{i}");
+    let j: Value = serde_json::from_str(&lire("babel.json")).unwrap();
+    let p = j["fiches"].as_array().unwrap().iter().find(|x| x["id"] == "perdue").unwrap();
+    assert_eq!(p["rayon"], profond);
+    assert_eq!(lire(&format!("{}/README.md", p["dossier"].as_str().unwrap())), "Tout au fond.");
+    fn voir(d: &std::path::Path, l: &mut Vec<usize>) { for f in std::fs::read_dir(d).unwrap() { let p = f.unwrap().path(); l.push(p.to_string_lossy().encode_utf16().count()); if p.is_dir() { voir(&p, l); } } }
+    let mut l = vec![]; voir(&r.dossier, &mut l);
+    assert!(l.iter().all(|n| *n <= 260), "{:?}", l.iter().max());
+    // Un deuxième export ne touche pas au premier ; un export annulé ne laisse rien.
+    assert_ne!(babel_moteur::export::exporter(&b, sortie.path(), &muet).unwrap().dossier, r.dossier);
+    assert_eq!(genre(babel_moteur::export::exporter(&b, sortie.path(), &|_, _| false)), "annule");
+    assert_eq!(std::fs::read_dir(sortie.path()).unwrap().count(), 2);
+}

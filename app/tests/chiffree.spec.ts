@@ -200,6 +200,15 @@ test('Entretien : vérifier relit tout, alléger demande une confirmation', asyn
   await expect(page.locator('.avis')).toContainText('allégé');
 });
 
+test('Entretien : exporter en clair prévient, puis dit où c’est écrit', async ({ page }) => {
+  await ouvrir(page, 'reglages');
+  await page.locator('summary', { hasText: 'Exporter en clair' }).click();
+  await expect(page.getByText('Il se lit sans Babel')).toBeVisible();
+  await page.getByRole('button', { name: 'Choisir un dossier' }).click();
+  await expect(page.locator('.avis')).toContainText('écrites en clair');
+  await expect(page.getByRole('button', { name: 'Ouvrir le dossier' })).toBeVisible();
+});
+
 test('Conflit : la version de l’autre appareil est montrée, et la mienne se publie par-dessus seulement si je le veux', async ({ page }) => {
   await ouvrir(page, 'modifier/veilleuse');
   await page.locator('textarea').fill('Ma version.');

@@ -17,3 +17,4 @@ app/android/local.properties
 *.jks
 moteur/target/
 app/android/moteur/target/
+cli/target/

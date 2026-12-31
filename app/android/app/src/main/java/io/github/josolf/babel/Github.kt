@@ -17,6 +17,11 @@ private const val ENVOI = BuildConfig.ENVOI
 /** `code` : une entrée de « natif » dans noyau/textes/. L'interface écrit la phrase, dans sa langue. */
 class Erreur(val genre: String, val code: String, val valeur: String? = null) : Exception(code)
 
+fun enJson(e: Exception): JSONObject = when (e) {
+    is Erreur -> JSONObject().put("genre", e.genre).put("code", e.code).putOpt("valeur", e.valeur)
+    is IOException -> JSONObject().put("genre", "hors_ligne").put("code", "injoignable")
+    else -> JSONObject().put("genre", "autre").put("code", "systeme").put("valeur", e.message ?: e.javaClass.simpleName)
+}
 fun maintenant() = System.currentTimeMillis() / 1000
 fun hexa(o: ByteArray) = o.joinToString("") { "%02x".format(it) }
 
@@ -52,7 +57,7 @@ object Regles {
 }
 
 /** Réponses de GitHub, images et modèles déjà vus. Plafonné : les plus anciens partent d'abord. */
-class Cache(private val dossier: File, private val plafond: Long) {
+class Cache(private val dossier: File, @Volatile var plafond: Long) {
     private var total = -1L
     private fun fichier(cle: String) = File(dossier, hexa(MessageDigest.getInstance("SHA-256").digest(cle.toByteArray())))
     private fun liste() = dossier.listFiles()?.filter { it.isFile } ?: emptyList()
@@ -90,7 +95,7 @@ class Github(private val cache: Cache) {
     }
 
     /** Suit les redirections à la main : le jeton ne part que vers api.github.com. */
-    fun demander(adresse: String, accepte: String, etag: String? = null, avecJeton: Boolean = true): HttpURLConnection {
+    fun demander(adresse: String, accepte: String, etag: String? = null, avecJeton: Boolean = true, plus: Map<String, String> = emptyMap()): HttpURLConnection {
         var url = URL(adresse)
         repeat(6) {
             if (url.protocol != "https" && !BuildConfig.ESSAI) throw Erreur("interdit", "demandeRefusee")
@@ -98,6 +103,7 @@ class Github(private val cache: Cache) {
             c.instanceFollowRedirects = false
             c.connectTimeout = 10_000; c.readTimeout = 30_000
             c.setRequestProperty("User-Agent", "babel-app"); c.setRequestProperty("Accept", accepte)
+            plus.forEach { (n, v) -> c.setRequestProperty(n, v) }
             if (avecJeton && url.authority == URL(API).authority) {
                 c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
                 jeton?.let { j -> c.setRequestProperty("Authorization", "Bearer $j") }
@@ -158,6 +164,53 @@ class Github(private val cache: Cache) {
         val v = json(corps(c)) as? JSONObject ?: JSONObject(); val sha = hexa(somme.digest()); val lu = v.optString("digest")
         if ((lu.startsWith("sha256:") && lu != "sha256:$sha") || v.optLong("size", -1) != taille) throw Erreur("corrompu", "envoiIncomplet")
         return JSONObject().put("id", v.optLong("id")).put("nom", v.optString("name", nom)).put("taille", taille).put("sha256", sha)
+    }
+
+    /** Une demande du moteur, qui n'a affaire qu'à l'archive. Rend l'en-tête et le contenu. */
+    fun pourMoteur(d: JSONObject, envoye: ByteArray?, suivi: (Long, Long) -> Boolean): Pair<JSONObject, ByteArray> {
+        fun mot(n: String) = if (d.isNull(n)) null else d.getString(n)
+        val methode = d.getString("methode"); val adresse = d.getString("adresse"); val vers = mot("vers"); val etendue = mot("etendue")
+        if (!adresse.startsWith("repos/$depot/") || ".." in adresse) throw Erreur("interdit", "demandeRefusee")
+        val url = "${if (d.getBoolean("envoi")) ENVOI else API}/$adresse"
+        var debut = 0L; var annule = false
+        fun avancer(fait: Long, total: Long) { val t = System.currentTimeMillis(); if (t - debut > 100 || fait == total) { debut = t; if (!suivi(fait, total)) annule = true } }
+        val c = if (methode == "GET") {
+            // Un morceau, ou un fichier à compter octet par octet, arrive sans compression.
+            demander(url, d.getString("accepte"), mot("etag"), plus = buildMap { etendue?.let { put("Range", it) }; if (vers != null || etendue != null) put("Accept-Encoding", "identity") })
+        } else {
+            val f = mot("fichier")?.let { File(it) }
+            val taille = f?.length() ?: envoye?.size?.toLong() ?: -1
+            try {
+                ecrire(methode, url, if (f != null) "application/octet-stream" else "application/json", taille) { s ->
+                    if (f == null) s.write(envoye!!) else f.inputStream().use { e ->
+                        val tampon = ByteArray(1 shl 16); var fait = 0L
+                        while (true) { val n = e.read(tampon); if (n < 0) break; s.write(tampon, 0, n); fait += n; avancer(fait, taille); if (annule) throw Erreur("annule", "envoiAnnule") }
+                    }
+                }.also { it.responseCode; noterAcces(it) }
+            } catch (e: IOException) { throw if (annule) Erreur("annule", "envoiAnnule") else e }
+        }
+        fun entier(n: String) = c.getHeaderField(n)?.toLongOrNull()
+        val r = JSONObject().put("statut", c.responseCode).putOpt("etag", c.getHeaderField("ETag")).putOpt("reste", entier("x-ratelimit-remaining")).putOpt("reprise", entier("x-ratelimit-reset")).putOpt("attendre", entier("retry-after"))
+        if (vers == null || c.responseCode !in 200..299) return r to corps(c)
+        val total = c.contentLengthLong; var recu = 0L; val tampon = ByteArray(1 shl 16)
+        c.inputStream.use { e -> File(vers).outputStream().use { s ->
+            while (true) { val n = e.read(tampon); if (n < 0) break; s.write(tampon, 0, n); recu += n; avancer(recu, if (total < 0) recu else total); if (annule) throw Erreur("annule", "telechargementAnnule") }
+        } }
+        if (total >= 0 && total != recu) throw Erreur("corrompu", "fichierIncomplet")
+        return r to ByteArray(0)
+    }
+
+    /** Un dépôt privé sur le compte connecté. Un jeton limité n'en a pas le droit : l'interface propose alors la page de GitHub. */
+    fun creerDepot(nom: String, description: String): String {
+        if (!Regles.depot("a/$nom")) throw Erreur("saisie", "nomDepotRefuse")
+        val o = JSONObject().put("name", nom).put("private", true).put("auto_init", true).put("description", description).toString().toByteArray()
+        val c = ecrire("POST", "$API/user/repos", "application/json", o.size.toLong()) { it.write(o) }
+        return when (c.responseCode) {
+            201 -> (json(corps(c)) as JSONObject).getString("full_name")
+            422 -> throw Erreur("existe", "depotExiste", nom)
+            403, 404 -> throw Erreur("refuse", "jetonSansCreation")
+            else -> throw refus(c.responseCode)
+        }
     }
 
     fun appeler(chemin: String, cacheDabord: Boolean): JSONObject {

@@ -10,7 +10,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Le jeton GitHub, chiffré par une clé que le téléphone garde dans sa puce. Il n'est jamais rendu à l'interface. */
+/** Le jeton GitHub et les clés de l'archive, chiffrés par une clé que le téléphone garde dans sa puce. Rien n'est rendu à l'interface. */
 class Coffre(contexte: Context) {
     private val p = contexte.getSharedPreferences("babel", Context.MODE_PRIVATE)
     var depot: String?
@@ -25,14 +25,15 @@ class Coffre(contexte: Context) {
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
         }.generateKey()
     }
-    fun lire(): String? = try {
-        p.getString("jeton", null)?.let { Base64.decode(it, Base64.NO_WRAP) }?.let { o ->
+    fun lire(nom: String = "jeton"): String? = try {
+        p.getString(nom, null)?.let { Base64.decode(it, Base64.NO_WRAP) }?.let { o ->
             Cipher.getInstance("AES/GCM/NoPadding").run { init(Cipher.DECRYPT_MODE, cle(), GCMParameterSpec(128, o, 0, 12)); String(doFinal(o, 12, o.size - 12)) }
         }
     } catch (_: Exception) { null }
-    fun ranger(jeton: String) {
+    fun ranger(valeur: String, nom: String = "jeton") {
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, cle()) }
-        p.edit().putString("jeton", Base64.encodeToString(c.iv + c.doFinal(jeton.toByteArray()), Base64.NO_WRAP)).apply()
+        // Écrit tout de suite : perdre une clé d'archive à cause d'un arrêt brutal serait trop grave.
+        if (!p.edit().putString(nom, Base64.encodeToString(c.iv + c.doFinal(valeur.toByteArray()), Base64.NO_WRAP)).commit()) throw Erreur("disque", "enregistrementRate")
     }
-    fun oublier() { p.edit().remove("jeton").apply() }
+    fun oublier(nom: String = "jeton") { p.edit().remove(nom).commit() }
 }

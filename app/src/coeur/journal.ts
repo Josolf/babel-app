@@ -6,7 +6,7 @@ import type { Pont } from './pont.ts';
 const CLE = 'babel.journal', JOURS = 7, LIGNES = 400;
 
 const ROUTES = ['repos', 'git', 'trees', 'blobs', 'commits', 'refs', 'heads', 'main', 'ref', 'releases', 'assets', 'latest', 'tags', 'contents', 'readme', 'user', 'zipball', 'compare'];
-const PONT = ['api', 'texte', 'connexion', 'connecter', 'creerDepot', 'deconnecter', 'telecharger', 'annuler', 'montrer', 'ouvrir', 'choisirFichiers', 'lireChoisi', 'lireMorceau', 'envoyer', 'copier', 'exporter', 'pdf', 'wingetInstalles', 'wingetInstaller', 'brouillons', 'brouillonEcrire', 'brouillonSupprimer', 'cacheTaille', 'cacheVider', 'acces', 'majChercher', 'majTelecharger', 'majInstaller', 'moteur', 'recuperer', 'changerDepot'];
+const PONT = ['api', 'texte', 'connexion', 'connecter', 'creerDepot', 'deconnecter', 'telecharger', 'annuler', 'montrer', 'ouvrir', 'choisirFichiers', 'lireChoisi', 'lireMorceau', 'envoyer', 'copier', 'exporter', 'pdf', 'wingetInstalles', 'wingetInstaller', 'brouillons', 'brouillonEcrire', 'brouillonSupprimer', 'cacheTaille', 'cacheVider', 'acces', 'majChercher', 'majTelecharger', 'majInstaller', 'moteur', 'recuperer', 'exporterClair', 'changerDepot'];
 /** Ce qu'on demande au moteur : le nom de la demande, jamais son contenu. */
 const MOTEUR = ['etat', 'creer.preparer', 'creer.publier', 'phrase.preparer', 'phrase.changer', 'ouvrir.phrase', 'fermer', 'charger', 'accepter', 'fiche', 'empreinte', 'publier', 'jumelage.creer', 'jumelage.attendre', 'jumelage.accepter', 'jumelage.annuler', 'demande.envoyer', 'demande.finir', 'qr.lire', 'photo', 'appareils.renommer', 'appareils.retirer', 'rechiffrer', 'verifier', 'alleger', 'menage'];
 const MOTS = new Set<string>([...ROUTES, ...PONT, ...MOTEUR, ...Object.keys(t.natif),

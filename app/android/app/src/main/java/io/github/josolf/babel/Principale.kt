@@ -9,6 +9,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
+import android.provider.MediaStore.ACTION_IMAGE_CAPTURE
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.view.View
@@ -27,6 +28,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
+import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -34,6 +36,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 private const val HOTE = "app.babel"
 private const val IMAGES = 1
+private const val CACHE = 300L shl 20
+/** Avec une archive chiffrée, presque tout est dans le cache du moteur : celui-ci ne garde que les autres dépôts. */
+private const val PETIT_CACHE = 50L shl 20
 private const val FICHIERS = 2
 private const val REGLES_PAGE = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
 
@@ -45,6 +50,11 @@ class Principale : Activity() {
     private lateinit var coffre: Coffre
     private lateinit var maj: Maj
     private val fils = Executors.newFixedThreadPool(6)
+    /** Chargé au premier besoin : l'écran s'affiche sans l'attendre. */
+    private val moteur by lazy {
+        val d = JSONObject().put("depot", gh.depot).put("donnees", File(filesDir, "archive").path).put("cache", File(cacheDir, "archive").path).put("plafond", CACHE - PETIT_CACHE).put("travail", File(noBackupFilesDir, "travail").path)
+        Moteur.apply { ouvrir(Monde(gh, coffre, ::copier, ::avancerMoteur), d.toString().toByteArray()) }
+    }
     private val enCours = ConcurrentHashMap<String, AtomicBoolean>()
     private val enregistres = ConcurrentHashMap.newKeySet<String>()
     /** Les fichiers choisis par la personne : l'interface ne peut en lire aucun autre. */
@@ -55,7 +65,7 @@ class Principale : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(etat: Bundle?) {
         super.onCreate(etat)
-        cache = Cache(File(cacheDir, "github"), 300L shl 20)
+        cache = Cache(File(cacheDir, "github"), CACHE)
         coffre = Coffre(this)
         gh = Github(cache).apply { jeton = coffre.lire(); coffre.depot?.let { depot = it } }
         maj = Maj(this, gh)
@@ -76,6 +86,9 @@ class Principale : Activity() {
         vue.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(v: WebView, retour: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
                 choixImages?.onReceiveValue(null); choixImages = retour
+                photo = null
+                // Le QR d'un autre appareil : l'app photo du téléphone, sans droit supplémentaire pour Babel.
+                if (p.isCaptureEnabled) try { startActivityForResult(prendrePhoto(), IMAGES); return true } catch (_: Exception) { photo = null }
                 val i = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                 return try { startActivityForResult(i, IMAGES); true } catch (_: ActivityNotFoundException) { choixImages = null; false }
             }
@@ -89,8 +102,21 @@ class Principale : Activity() {
     override fun onActivityResult(demande: Int, resultat: Int, donnees: Intent?) {
         val l = if (resultat != RESULT_OK || donnees == null) emptyList()
             else donnees.clipData?.let { c -> (0 until c.itemCount).mapNotNull { c.getItemAt(it).uri } } ?: listOfNotNull(donnees.data)
-        if (demande == IMAGES) { choixImages?.onReceiveValue(l.toTypedArray().ifEmpty { null }); choixImages = null }
+        if (demande == IMAGES) {
+            val prise = photo?.takeIf { resultat == RESULT_OK }
+            choixImages?.onReceiveValue((prise?.let { listOf(it) } ?: l).toTypedArray().ifEmpty { null }); choixImages = null
+            // La page a une minute pour lire la photo, puis elle disparaît.
+            photo?.let { u -> vue.postDelayed({ try { contentResolver.delete(u, null, null) } catch (_: Exception) { } }, if (prise != null) 60_000 else 0) }; photo = null
+        }
         if (demande == FICHIERS) choixFichiers?.complete(l)
+    }
+
+    private var photo: Uri? = null
+    /** La photo passe par une entrée de la galerie, supprimée après lecture : pas besoin de partager un dossier de l'app. */
+    private fun prendrePhoto(): Intent {
+        val u = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply { put(MediaStore.Images.Media.DISPLAY_NAME, "babel-qr.jpg"); put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg") }) ?: throw IOException()
+        photo = u
+        return Intent(ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, u).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
     }
 
     private fun choisirFichiers(): JSONArray {
@@ -116,6 +142,14 @@ class Principale : Activity() {
     }
     private fun choisi(chemin: String): Long = choisis[chemin] ?: throw Erreur("a_rechoisir", "aRechoisir")
     private fun ouvrirChoisi(chemin: String) = try { contentResolver.openInputStream(Uri.parse(chemin)) } catch (_: Exception) { null } ?: throw Erreur("a_rechoisir", "aRechoisir")
+
+    /** Le moteur lit un vrai fichier : une copie dans l'app, le temps de le chiffrer. Il l'efface après la publication. */
+    private fun copier(chemin: String): File {
+        choisi(chemin)
+        val f = File(File(noBackupFilesDir, "travail/choisis").apply { mkdirs() }, UUID.randomUUID().toString())
+        ouvrirChoisi(chemin).use { e -> f.outputStream().use { e.copyTo(it, 1 shl 16) } }
+        return f
+    }
 
     private fun brouillon(id: String): File {
         if (!Regex("[a-z0-9-]{1,80}").matches(id)) throw Erreur("interdit", "brouillonRefuse")
@@ -147,7 +181,11 @@ class Principale : Activity() {
             "jpg", "jpeg" -> "image/jpeg"; "gif" -> "image/gif"; "svg" -> "image/svg+xml"; "stl", "3mf" -> "application/octet-stream"; else -> return absent
         }
         return try {
-            if (c.startsWith("blob/")) {
+            if (c.startsWith("a/")) {
+                // « a/<version>/<fiche>/images/… » : déchiffré à la demande, jamais gardé par la page.
+                if (mime.startsWith("text/")) return absent
+                reponse(200, mime, moteur.image(c.removePrefix("a/").toByteArray()) ?: return absent, mapOf("Cache-Control" to "no-store", "Content-Security-Policy" to "default-src 'none'; style-src 'unsafe-inline'"))
+            } else if (c.startsWith("blob/")) {
                 val p = c.removePrefix("blob/").split('/')
                 if (mime.startsWith("text/") || (p.size != 1 && p.size != 3)) return absent
                 reponse(200, mime, gh.blob(if (p.size == 3) "${p[0]}/${p[1]}" else null, p.last().substringBeforeLast('.')),
@@ -161,10 +199,11 @@ class Principale : Activity() {
     inner class Pont {
         @JavascriptInterface fun appeler(id: Int, nom: String, donnees: String) {
             fils.execute {
-                val r = try { JSONObject().put("bon", faire(nom, JSONObject(donnees)) ?: JSONObject.NULL) }
-                catch (e: Erreur) { JSONObject().put("genre", e.genre).put("code", e.code).putOpt("valeur", e.valeur) }
-                catch (_: IOException) { JSONObject().put("genre", "hors_ligne").put("code", "injoignable") }
-                catch (e: Exception) { JSONObject().put("genre", "autre").put("code", "systeme").put("valeur", e.message ?: e.javaClass.simpleName) }
+                val r = try {
+                    // Déjà du JSON des deux côtés : des milliers de fiches passent sans être relues ici.
+                    if (nom == "moteur") { cache.plafond = PETIT_CACHE; String(moteur.appeler(donnees.toByteArray())) }
+                    else JSONObject().put("bon", faire(nom, JSONObject(donnees)) ?: JSONObject.NULL)
+                } catch (e: Exception) { enJson(e) }
                 js("__babel.rendre($id,$r)")
             }
         }
@@ -174,14 +213,27 @@ class Principale : Activity() {
         when (nom) {
             "connexion" -> return JSONObject().put("depot", gh.depot).put("partage", "${gh.depot}-partage").put("connecte", gh.jeton != null).put("origine", if (gh.jeton != null) "jeton" else JSONObject.NULL).put("gh", false)
             "connecter" -> connecter(d.getString("jeton").trim(), d.optString("depot").trim())
-            "deconnecter" -> { coffre.oublier(); gh.jeton = null; gh.droits = null; gh.expire = null; cache.vider() }
+            "changerDepot" -> {
+                val v = d.getString("depot")
+                if (!Regles.depot(v)) throw Erreur("saisie", "formeDepot")
+                if (!gh.existe(v)) throw Erreur("depot_absent", "depotAbsent", v)
+                adopter(v)
+            }
+            "creerDepot" -> { if (d.getBoolean("public")) throw Erreur("interdit", "demandeRefusee"); return gh.creerDepot(d.getString("nom"), d.getString("description")) }
+            // La clé de l'archive et ses copies quittent aussi le téléphone, sauf pour remplacer un jeton expiré.
+            "deconnecter" -> {
+                val garder = d.optBoolean("garder")
+                if (!garder) { val r = JSONObject(String(moteur.appeler("""{"nom":"fermer"}""".toByteArray()))); if (r.has("genre")) throw Erreur(r.getString("genre"), r.getString("code")) }
+                coffre.oublier(); gh.jeton = null; gh.droits = null; gh.expire = null; if (!garder) cache.vider() }
             "acces" -> return JSONObject().put("droits", gh.droits ?: JSONObject.NULL).put("expire", gh.expire ?: JSONObject.NULL)
             "majChercher" -> return maj.chercher()
             "majTelecharger" -> maj.telecharger(avancement("maj"))
             "majInstaller" -> maj.installer()
             "api" -> {
                 val m = d.optString("methode", "GET")
-                return if (m == "GET") gh.appeler(d.getString("chemin"), d.optBoolean("cacheDabord")) else gh.modifier(m, d.getString("chemin"), d.optJSONObject("corps"))
+                return if (m == "GET") gh.appeler(d.getString("chemin"), d.optBoolean("cacheDabord"))
+                    // Une archive chiffrée ne s'écrit que par le moteur : rien ne peut y partir en clair.
+                    else if (moteur.faire("ouverte") == true) throw Erreur("interdit", "demandeRefusee") else gh.modifier(m, d.getString("chemin"), d.optJSONObject("corps"))
             }
             "choisirFichiers" -> return choisirFichiers()
             "lireChoisi" -> {
@@ -216,7 +268,7 @@ class Principale : Activity() {
             "brouillonSupprimer" -> brouillon(d.getString("id")).delete()
             "texte" -> return String(gh.blob(d.optString("depot").ifEmpty { null }, d.getString("sha")))
             "telecharger" -> return telecharger(d)
-            "annuler" -> enCours[d.getString("id")]?.set(true)
+            "annuler" -> { enCours[d.getString("id")]?.set(true); moteur.faire("arreter", "id" to d.getString("id")) }
             "montrer" -> montrer(d.getString("chemin"))
             "ouvrir" -> {
                 val u = Uri.parse(d.getString("url"))
@@ -224,8 +276,8 @@ class Principale : Activity() {
                 lancer(Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)) || throw Erreur("autre", "sansNavigateur")
             }
             "theme" -> runOnUiThread { habiller(d.getBoolean("sombre")) }
-            "cacheTaille" -> return cache.taille()
-            "cacheVider" -> cache.vider()
+            "cacheTaille" -> return cache.taille() + (moteur.faire("cache.taille") as Number).toLong()
+            "cacheVider" -> { cache.vider(); moteur.faire("cache.vider") }
             else -> throw Erreur("interdit", "demandeRefusee")
         }
         return null
@@ -247,11 +299,16 @@ class Principale : Activity() {
         gh.jeton = jeton; gh.droits = null; gh.expire = null
         try {
             val depot = "${gh.compte()}/babel".let { voulu.ifEmpty { it } }
-            if (!gh.existe(depot)) throw Erreur("saisie", "depotIntrouvable", depot)
+            // Un dépôt absent n'est pas un mauvais jeton : on le garde en mémoire pour pouvoir créer le dépôt.
+            if (!gh.existe(depot)) throw Erreur("depot_absent", "depotAbsent", depot)
             coffre.ranger(jeton)
-            if (gh.depot != depot) cache.vider()
-            gh.depot = depot; coffre.depot = depot
-        } catch (e: Exception) { gh.jeton = ancien; throw e }
+            adopter(depot)
+        } catch (e: Exception) { if ((e as? Erreur)?.genre != "depot_absent") gh.jeton = ancien; throw e }
+    }
+    private fun adopter(depot: String) {
+        if (gh.depot == depot && coffre.depot == depot) return
+        cache.vider(); gh.depot = depot; coffre.depot = depot
+        moteur.faire("depot", "depot" to depot)
     }
 
     /** Prévient l'interface, dix fois par seconde au plus. */
@@ -263,6 +320,12 @@ class Principale : Activity() {
         }
     }
 
+    @Volatile private var derniere = 0L
+    private fun avancerMoteur(id: String, fait: Long, total: Long) {
+        val t = System.currentTimeMillis()
+        if (t - derniere > 100 || fait == total) { derniere = t; js("__babel.avancer(${JSONObject().put("id", id).put("recu", fait).put("total", total)})") }
+    }
+
     private fun telecharger(d: JSONObject): String {
         val nom = d.getString("nom"); val id = d.getString("id")
         if (!Regles.nom(nom)) throw Erreur("interdit", "nomFichierRefuse")
@@ -272,7 +335,15 @@ class Principale : Activity() {
             ?: throw Erreur("disque", "sansTelechargements")
         val stop = AtomicBoolean(false); enCours[id] = stop
         try {
-            contentResolver.openOutputStream(uri)!!.use { s ->
+            val o = d.getJSONObject("origine")
+            if (o.getString("type") == "archive") {
+                // Déchiffré et vérifié dans l'app d'abord : un fichier abîmé n'arrive jamais dans Téléchargements.
+                val tmp = File(File(noBackupFilesDir, "travail").apply { mkdirs() }, UUID.randomUUID().toString())
+                try {
+                    moteur.faire("enregistrer", "id" to o.getString("id"), "jeton" to o.getString("jeton"), "nom" to o.getString("nom"), "vers" to tmp.path, "suivi" to id)
+                    contentResolver.openOutputStream(uri)!!.use { s -> tmp.inputStream().use { it.copyTo(s, 1 shl 16) } }
+                } finally { tmp.delete() }
+            } else contentResolver.openOutputStream(uri)!!.use { s ->
                 gh.telecharger(d.getJSONObject("origine"), if (d.isNull("sha256")) null else d.optString("sha256"), if (d.isNull("taille")) -1 else d.optLong("taille", -1), stop, s, avancement(id))
             }
             contentResolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)

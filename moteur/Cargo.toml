@@ -18,6 +18,11 @@ qrcodegen = "1.8"
 rqrr = { version = "0.11", default-features = false }
 ravif = { version = "0.13", default-features = false, features = ["threading"] }
 rgb = "0.8"
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"], optional = true }
+
+[features]
+# Écrire toute l'archive en clair dans un dossier : sur PC et en ligne de commande, pas sur téléphone.
+export = ["dep:pulldown-cmark"]
 
 [dev-dependencies]
 tempfile = "3"

@@ -8,6 +8,8 @@ pub mod api;
 pub mod archive;
 pub mod cache;
 pub mod etat;
+#[cfg(feature = "export")]
+pub mod export;
 pub mod lieu;
 pub mod maille;
 pub mod photo;

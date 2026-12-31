@@ -1,60 +1,17 @@
 // L'archive chiffrée avec la vraie fenêtre et le vrai GitHub : node tests/vraie-chiffree.mjs <babel.exe> <dossier de captures>
 // Recopie « <compte>/babel-test » (en clair, jamais modifié) vers « <compte>/babel-test-archive » (privé, jetable, remis à vide à chaque essai).
 // Deux dossiers de données jouent deux appareils. Aucun autre dépôt n'est touché.
-import { chromium } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Appareil, bilan, brut, CLAIR, creerArchive, dire, essai, gh, SECRET, vider } from './commun-chiffree.mjs';
 
 const [exe, captures] = process.argv.slice(2);
-const gh = (c, ...plus) => execFileSync('gh', ['api', c, ...plus], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
-const brut = (c) => gh(c, '-H', 'Accept: application/vnd.github.raw+json');
-const compte = JSON.parse(gh('user')).login, CLAIR = `${compte}/babel-test`, SECRET = `${compte}/babel-test-archive`;
 mkdirSync(captures, { recursive: true });
-let rates = 0;
-const dire = (ok, quoi, plus = '') => { if (!ok) rates++; console.log(`${ok ? 'ok  ' : 'RATÉ'} ${quoi}${plus ? ` : ${plus}` : ''}`); };
-const essai = async (quoi, f) => { try { dire(true, quoi, (await f()) ?? ''); } catch (e) { dire(false, quoi, String(e.message).split('\n').slice(0, 3).join(' ')); } };
-const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
-
-/** Un appareil : son dossier, sa fenêtre, ses clés à part. */
-class Appareil {
-  constructor(port) { this.port = port; this.donnees = mkdtempSync(join(tmpdir(), 'babel-essai-')); }
-  async lancer(depot) {
-    if (depot) writeFileSync(join(this.donnees, 'reglages.json'), JSON.stringify({ depot, origine: 'gh' }));
-    const t = Date.now();
-    this.app = spawn(exe, [], { env: { ...process.env, BABEL_DONNEES: this.donnees, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${this.port}`, WEBVIEW2_USER_DATA_FOLDER: join(this.donnees, 'vue') } });
-    this.nav = null;
-    for (let i = 0; i < 100 && !this.nav; i++) { try { this.nav = await chromium.connectOverCDP(`http://127.0.0.1:${this.port}`); } catch { await attendre(100); } }
-    if (!this.nav) throw new Error("la fenêtre n'a pas répondu");
-    const p = this.p = this.nav.contexts()[0].pages()[0];
-    p.setDefaultTimeout(30_000);
-    p.on('pageerror', (e) => dire(false, 'erreur dans la page', e.message));
-    await p.locator('main h1').waitFor();
-    return Date.now() - t;
-  }
-  async aller(c) { await this.p.evaluate((x) => { location.hash = x; }, `#/${c}`); }
-  moteur(nom, d = {}) { return this.p.evaluate(([n, x]) => window.__TAURI_INTERNALS__.invoke('moteur', { nom: n, donnees: x }), [nom, d]); }
-  async fermer() { await this.nav?.close().catch(() => {}); this.nav = null; if (!this.app || this.app.exitCode !== null || this.app.signalCode) return; this.app.kill(); await new Promise((r) => this.app.once('exit', r)); await attendre(1200); }
-  async finir() {
-    // Les clés d'essai quittent le Gestionnaire d'identification.
-    if (this.nav) await this.p.evaluate(() => window.__TAURI_INTERNALS__.invoke('deconnecter')).catch(() => {});
-    await this.fermer(); rmSync(this.donnees, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 });
-  }
-}
-/** Le dépôt chiffré d'essai redevient vide. */
-function vider() {
-  try { gh(`repos/${SECRET}`); } catch { return false; }
-  if (!JSON.parse(gh(`repos/${SECRET}`)).private) throw new Error(`${SECRET} devrait être privé`);
-  const arbre = JSON.parse(execFileSync('gh', ['api', `repos/${SECRET}/git/trees`, '--input', '-'], { input: JSON.stringify({ tree: [{ path: 'README.md', mode: '100644', type: 'blob', content: '# Essai\n' }] }), encoding: 'utf8' })).sha;
-  const commit = JSON.parse(execFileSync('gh', ['api', `repos/${SECRET}/git/commits`, '--input', '-'], { input: JSON.stringify({ message: 'Essai', tree: arbre, parents: [] }), encoding: 'utf8' })).sha;
-  gh(`repos/${SECRET}/git/refs/heads/main`, '-X', 'PATCH', '-f', `sha=${commit}`, '-F', 'force=true');
-  for (const r of JSON.parse(gh(`repos/${SECRET}/releases`))) gh(`repos/${SECRET}/releases/${r.id}`, '-X', 'DELETE');
-  return true;
-}
 const recus = [], telechargement = (n) => join(homedir(), 'Downloads', n);
-const pc = new Appareil(9333), autre = new Appareil(9334);
+const pc = new Appareil(exe, 9333), autre = new Appareil(exe, 9334);
 let mots = [];
 try {
   dire(true, 'dépôt chiffré d’essai', vider() ? 'vidé' : 'sera créé par l’app');
@@ -65,13 +22,7 @@ try {
   // --- La recopie
   await essai('A4 : nouveau dépôt privé, huit mots, trois retapés', async () => {
     if (catalogue.parcours.length) { await pc.aller(`parcours/${catalogue.parcours[0].id}`); await p.locator('.etapes input:not(:disabled)').first().check(); }
-    await pc.aller('conversion'); await p.getByLabel('Nom du nouveau dépôt').fill('babel-test-archive'); await p.getByRole('button', { name: 'Créer ce dépôt privé' }).click();
-    await p.getByRole('button', { name: 'Voir mes huit mots' }).click({ timeout: 60_000 });
-    mots = (await p.locator('.phrase li').allTextContents()).map((x) => x.trim()); await p.screenshot({ path: join(captures, 'chiffree-mots.png') });
-    await p.getByRole('button', { name: 'Je les ai notés' }).click();
-    for (const l of await p.locator('.trois label').all()) await l.locator('input').fill(mots[Number(/\d+/.exec(await l.textContent())[0]) - 1]);
-    await p.getByRole('button', { name: 'Créer mon Babel' }).click();
-    await p.getByRole('button', { name: 'Recopier les fiches' }).waitFor({ timeout: 60_000 });
+    mots = await creerArchive(pc, join(captures, 'chiffree-mots.png'));
   });
   await essai(`A4 : ${total} fiches recopiées et comparées`, async () => {
     const t = Date.now(); await p.getByRole('button', { name: 'Recopier les fiches' }).click();
@@ -172,10 +123,42 @@ try {
     await pc.aller('reglages'); await q.locator('summary', { hasText: 'Alléger' }).click(); await q.getByRole('button', { name: /^Alléger/ }).click(); await q.getByRole('button', { name: 'Copier, puis alléger' }).click(); await q.locator('.avis', { hasText: 'allégé' }).waitFor({ timeout: 300_000 });
     const b = n(); if (b !== 1) throw new Error(`${b} commits`); const l = await pc.moteur('verifier', { suivi: 'x' }); if (l.length) throw new Error(JSON.stringify(l)); return `${a} commits, puis ${b}`;
   });
+  // --- L'outil en ligne de commande, un appareil comme un autre
+  const outil = join(import.meta.dirname, '../../cli/target/release/babel.exe'), chez = mkdtempSync(join(tmpdir(), 'babel-essai-')), sortie = mkdtempSync(join(tmpdir(), 'babel-essai-'));
+  const babel = (a, plus = {}) => execFileSync(outil, a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28, env: { ...process.env, BABEL_CLI_DONNEES: chez, ...plus } }).trim();
+  const refus = (a, plus) => { try { babel(a, plus); } catch (e) { return e.stderr.trim(); } throw new Error(`accepté : ${a}`); };
+  await essai('A5 : l’outil ouvre avec le code affiché par l’app', async () => {
+    if (!refus(['lister']).includes('babel ouvrir')) throw new Error('fermé : message');
+    await pc.aller('appareils'); await q.getByRole('button', { name: 'Ajouter un appareil' }).click(); const code = await q.locator('.code-montre').innerText();
+    const o = spawn(outil, ['ouvrir', SECRET, '--nom', 'Essai'], { env: { ...process.env, BABEL_CLI_DONNEES: chez } }); let dit = ''; o.stderr.on('data', (x) => { dit += x; }); o.stdin.end(`${code}\n`); const fin = new Promise((ok) => o.once('exit', ok));
+    const ici = (await q.locator('.confirmer .chiffres').innerText({ timeout: 30_000 })).trim(); if (!dit.includes(ici)) throw new Error(`${ici} absent de : ${dit}`); await q.getByRole('button', { name: 'Accepter' }).click(); if (await fin) throw new Error(dit);
+  });
+  await essai('A5 : chercher, lire, ajouter ; l’app ouvre la fiche ajoutée', async () => {
+    const t = Date.now(), l = JSON.parse(babel(['lister', '--json'])), ms = Date.now() - t; if (l.length < total) throw new Error(`${l.length} fiches`);
+    if (!babel(['chercher', 'zibeline', 'SECRETE']).includes('zibeline-secrete')) throw new Error('introuvable'); if (!babel(['lire', 'Zibeline secrète']).includes('Première version.')) throw new Error('texte');
+    writeFileSync(join(sortie, 'note.md'), 'Du texte, et un [lien](../zibeline-secrete/README.md).\n'); writeFileSync(join(sortie, 'joint.txt'), 'octets');
+    const ou = babel(['ajouter', '--rayon', 'notes/terminal', '--titre', 'Écrite "à la main" : #1', '--resume', 'Depuis un terminal.', '--texte', join(sortie, 'note.md'), '--etiquettes', 'essai, clé: x', '--fichier', join(sortie, 'joint.txt')]); if (ou !== 'notes/terminal/ecrite-a-la-main-1') throw new Error(ou);
+    await pc.aller(''); await q.reload(); await q.locator('.carte').first().waitFor(); await pc.aller('fiche/ecrite-a-la-main-1'); await q.getByRole('heading', { level: 1, name: 'Écrite "à la main" : #1' }).waitFor(); await q.locator('.guide a', { hasText: 'lien' }).waitFor(); await q.getByText('joint.txt').first().waitFor();
+    await pc.aller('modifier/ecrite-a-la-main-1'); await q.locator('textarea').fill('Reprise dans l’app.'); await q.getByRole('button', { name: 'Publier les modifications' }).click(); await q.locator('.fiche-texte', { hasText: 'Reprise dans l’app.' }).waitFor();
+    if (!babel(['lire', 'ecrite-a-la-main-1']).includes('Reprise dans l’app.')) throw new Error('modification absente'); return `liste en ${ms} ms`;
+  });
+  await essai('A5 : vérifier, puis tout exporter en clair, aux mêmes octets', async () => {
+    if (!babel(['verifier']).includes('intactes')) throw new Error('vérifier'); const d = babel(['exporter', sortie]), h = (o) => createHash('sha256').update(o).digest('hex'); let n = 0;
+    for (const e of catalogue.entrees) for (const f of [...e.images.map((i) => `images/${i.nom}`), ...e.fichiers.map((x) => `fichiers/${x.nom}`)]) { const b = Buffer.from(JSON.parse(gh(`repos/${CLAIR}/contents/${`${e.categorie}/${e.id}/${f}`.split('/').map(encodeURIComponent).join('/')}`)).content, 'base64'); if (h(readFileSync(join(d, e.categorie, e.id, f))) !== h(b)) throw new Error(`${e.id}/${f}`); n++; }
+    const x = join(d, imagee.categorie, imagee.id, 'index.html'); if (!readFileSync(x, 'utf8').includes('<img')) throw new Error('page sans image');
+    const page = await q.context().newPage().catch(() => null); if (page) await page.close(); return `${n} fichiers comparés`;
+  });
+  await essai('A5 : une copie dans un dossier se lit avec les huit mots, sans rien garder', () => {
+    const c = join(pc.donnees, 'archive/copies'), copies = existsSync(c) ? c : readdirSync(pc.donnees, { recursive: true }).map((x) => join(pc.donnees, x)).find((x) => x.endsWith('copies')), une = join(copies, readdirSync(copies)[0]), vide = join(sortie, 'rien');
+    if (!babel(['--copie', une, 'lire', 'zibeline-secrete'], { BABEL_PHRASE: mots.join(' '), BABEL_CLI_DONNEES: vide }).includes('Première version.')) throw new Error('illisible');
+    if (existsSync(vide)) throw new Error('des données restent'); return refus(['--copie', une, 'lister'], { BABEL_PHRASE: [...mots.slice(1), mots[0]].join(' ') });
+  });
+  await essai('A5 : fermer oublie la clé', () => { babel(['fermer']); return refus(['lister']); });
+  rmSync(sortie, { recursive: true, force: true }); rmSync(chez, { recursive: true, force: true });
   await essai('journal : rien des fiches', async () => { const j = await q.evaluate(() => localStorage.getItem('babel.journal') ?? ''); for (const m of ['ibeline', ...mots.filter((x) => x.length > 5)]) if (j.includes(m)) throw new Error(m); });
 } catch (e) { dire(false, 'essai interrompu', e.message); } finally {
   await pc.finir().catch(() => {}); await autre.finir().catch(() => {});
   for (const n of recus) rmSync(telechargement(n), { force: true });
 }
-console.log(rates ? `\n${rates} point(s) à corriger.` : '\nTout est bon.');
-process.exitCode = rates ? 1 : 0;
+console.log(bilan.rates ? `\n${bilan.rates} point(s) à corriger.` : '\nTout est bon.');
+process.exitCode = bilan.rates ? 1 : 0;

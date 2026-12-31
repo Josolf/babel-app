@@ -1,0 +1,21 @@
+[package]
+name = "babel-android"
+version = "0.6.0"
+edition = "2024"
+license = "MIT"
+description = "Le moteur de Babel dans l'app Android."
+
+[lib]
+name = "babel"
+crate-type = ["cdylib"]
+
+[dependencies]
+babel-moteur = { path = "../../../moteur" }
+jni = { version = "0.22", default-features = false }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
