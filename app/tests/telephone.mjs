@@ -88,6 +88,12 @@ try {
   await essai('réouverture : toujours connecté', async () => { await p.locator('.accueil-tete').waitFor(); return `${ms} ms`; });
   await essai('recherche', async () => { await p.getByRole('searchbox').fill('impresion'); await p.locator('.carte', { hasText: 'Vase torsadé' }).waitFor(); });
   await essai('fiche avec images', async () => { await aller('fiche/support-routeur'); await p.waitForFunction(() => document.querySelector('.guide img') && [...document.querySelectorAll('.guide img')].slice(0, 1).every((i) => i.naturalWidth > 0)); await pause(400); await photo('tel-fiche'); });
+  await essai('adresses piégées : refusées', async () => {
+    const l = readFileSync(join(import.meta.dirname, '../../tests/pieges/adresses.txt'), 'utf8').split(/\r?\n/).filter((x) => x && !x.startsWith('#')).map((x) => x.replace('Ø', image))
+      .filter((x) => new URL(`https://h/blob/${x}`).pathname !== `/blob/${image}.png`); // Le navigateur simplifie « a/../ » lui-même : il reste une adresse ordinaire.
+    const recus = await p.evaluate((l) => Promise.all(l.map((x) => fetch(`/blob/${x}`).then((r) => [x, r.status], () => [x, 0]))), l), ouvertes = recus.filter(([, s]) => s === 200); if (ouvertes.length) throw new Error(ouvertes.join(' '));
+    if (await p.evaluate((x) => fetch(`/blob/${x}.webp`).then((r) => r.status), image) !== 200) throw new Error('une vraie image est refusée aussi'); return `${l.length} adresses`;
+  });
   await essai('README d’un autre dépôt, avec son image', async () => { await aller('fiche/localsend'); await p.locator('.readme', { hasText: 'autre dépôt' }).waitFor(); await p.waitForFunction(() => document.querySelector('.readme img')?.naturalWidth > 0); });
   await essai('modèle 3D, tourné au doigt', async () => {
     await aller('fiche/support-telephone'); await appuyer(p.getByRole('button', { name: 'Voir en 3D' })); const t = p.locator('.plein-barre p', { hasText: 'mm' }); await t.waitFor(); await pause(700); await photo('tel-3d');
@@ -135,7 +141,7 @@ try {
     if (!resume().includes(PAQUET)) throw new Error('l’app n’est pas revenue'); await appuyer(p.getByRole('button', { name: 'Abandonner' }));
   });
   await essai('vrai sélecteur : une photo, un petit fichier et un gros', async () => {
-    const petit = Buffer.from('petit fichier'), lourd = Buffer.alloc(6_000_000, 'lourd'), depot = {};
+    const petit = Buffer.from('petit fichier'), lourd = Buffer.alloc(6_000_000, 'lourd'), depot = {}; lourd.write('%PDF-1.7 << /Author (Ada Lovelace) >>\n'); // Son auteur n'est visible que si la lecture par morceaux marche.
     for (const [n, b] of [['babel-essai-photo.webp', Buffer.from(depart[cheminPng])], ['babel-essai-petit.txt', petit], ['babel-essai-lourd.bin', lourd]]) { const l = join(captures, n); writeFileSync(l, b); adb('push', l, `/sdcard/Download/${n}`); sh(`am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/${n}`); depot[n] = b; }
     await pause(1500); await aller('modifier/mots-du-telephone'); await p.getByRole('radio', { name: 'Mes fichiers' }).check();
     const prendre = async (bouton, n) => {
@@ -154,7 +160,7 @@ try {
     if (!toucher(/content-desc="(Photo|Image|Élément)[^"]*\d[^"]*"/)) { await photo('selecteur-photo'); writeFileSync(join(captures, 'selecteur.xml'), sh('cat /sdcard/babel-ecran.xml')); sh('input keyevent BACK'); throw new Error('aucune photo à toucher'); }
     await pause(1000); if (!toucher(/text="(Ajouter|OK|Terminé|Sélectionner)[^"]*"/)) { writeFileSync(join(captures, 'selecteur.xml'), sh('cat /sdcard/babel-ecran.xml')); sh('input keyevent BACK'); throw new Error('pas de bouton pour valider'); } await p.locator('.captures li').nth(1).waitFor();
     await prendre('Ajouter des fichiers', 'babel-essai-petit.txt'); await p.locator('.fichiers li', { hasText: 'babel-essai-petit.txt' }).waitFor();
-    await prendre('Ajouter des fichiers', 'babel-essai-lourd.bin'); await p.locator('.fichiers li', { hasText: 'envoyé à la publication' }).waitFor(); await photo('tel-fichiers');
+    await prendre('Ajouter des fichiers', 'babel-essai-lourd.bin'); await p.locator('.fichiers li', { hasText: 'envoyé à la publication' }).waitFor(); await p.locator('.constats', { hasText: 'Ada Lovelace' }).waitFor(); await appuyer(p.getByLabel(/je garde ces fichiers/)); await photo('tel-fichiers');
     await p.getByText('J\'ai relu les captures').click(); await appuyer(p.getByRole('button', { name: 'Publier les modifications' })); await p.getByRole('heading', { level: 1, name: 'Mots du téléphone', exact: true }).waitFor({ timeout: 40_000 });
     if (faux.lire('listes/mots-du-telephone/fichiers/babel-essai-petit.txt') !== String(petit)) throw new Error('petit fichier différent');
     const a = faux.releases.find((r) => r.tag_name === 'mots-du-telephone')?.assets[0]; if (a?.size !== lourd.length || a.digest !== `sha256:${createHash('sha256').update(lourd).digest('hex')}`) throw new Error('gros fichier différent');

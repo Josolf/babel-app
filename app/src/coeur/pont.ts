@@ -27,6 +27,8 @@ export interface Pont extends PontApi {
   ouvrir(url: string): Promise<void>;
   choisirFichiers(): Promise<Choisi[]>;
   lireChoisi(chemin: string): Promise<string>;
+  /** Une partie d'un fichier choisi, 8 Mo au plus. */
+  lireMorceau(chemin: string, debut: number, fin: number): Promise<Uint8Array>;
   envoyer(d: { id: string; release: number; chemin: string; nom: string; partage: boolean }): Promise<Envoye>;
   copier(d: { id: string; origine: Origine; nom: string; release: number; partage: boolean }): Promise<Envoye>;
   exporter(d: { id: string; page: string; pieces: Piece[]; nom: string }): Promise<string>;

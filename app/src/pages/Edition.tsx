@@ -2,24 +2,28 @@ import { t } from '../../../noyau/textes.ts';
 import { flushSync } from 'react-dom';
 import { Bold, Heading2, ImagePlus, List, ListOrdered, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { decouper, DEPOT_VALIDE } from '../../../noyau/fiche.ts';
+import { decoder, decouper, DEPOT_VALIDE } from '../../../noyau/fiche.ts';
 import { modeleGuide } from '../../../noyau/modeles.ts';
 import { identifiant } from '../../../noyau/recherche.ts';
 import { categorieValide, infosCategorie, listeCategories, sourceProbable } from '../../../noyau/categories.ts';
 import { LIMITE_PETIT_FICHIER, type Entete, type FichierRelease, type Probleme, type Source, depotDe } from '../../../noyau/types.ts';
+import { examiner, memoire, nettoyerImage } from '../../../noyau/examiner.ts';
 import { useBabel } from '../contexte.tsx';
 import { salleDe } from '../../../noyau/salles.ts';
 import { ChoixSalle, Entree } from '../pieces/Decor.tsx';
 import { aujourdhui, jour, octets } from '../coeur/format.ts';
 import { suivreSaisie } from '../coeur/brouillons.ts';
-import { nomSuivant, reduire } from '../coeur/images.ts';
+import { depuisBase64, nomSuivant, reduire, versBase64 } from '../coeur/images.ts';
+import { lecteurDe } from '../coeur/lecteur.ts';
 import { Conflit, controler, enregistrer, Refus, type Fiche, type Joint } from '../coeur/operations.ts';
 import { demander, souci, Souci, type Choisi, type Paquet } from '../coeur/pont.ts';
 import { garantirRelease, nettoyerRelease } from '../coeur/releases.ts';
 import { Guide } from '../pieces/Guide.tsx';
 import { aller, type Route } from '../route.ts';
 
-interface Brouillon { cle: string; date: number; fiche: Fiche; gros: Choisi[]; relu: boolean; idFixe: boolean }
+/** Ce qu'un fichier ajouté révèle, par nom de fichier. */
+type Constats = Record<string, { messages: string[]; image: boolean }>;
+interface Brouillon { constats?: Constats; garde?: boolean; cle: string; date: number; fiche: Fiche; gros: Choisi[]; relu: boolean; idFixe: boolean }
 
 const vierge = (titre: string, categorie: string | null): Fiche => ({
   id: identifiant(titre), categorie: categorie || 'logiciels', guide: '', images: [], fichiers: [],
@@ -33,6 +37,9 @@ const SOURCES: Record<Source['type'], { nom: string; aide: string }> = {
   aucune: { nom: t.edition.justeDuTexte, aide: t.edition.procedureTutoListeIdeeTout },
 };
 /** Le rayon proposé quand on change d'origine sans en avoir choisi un. */
+const sansConstat = (c: Constats | undefined, nom: string): Constats => Object.fromEntries(Object.entries(c ?? {}).filter(([n]) => n !== nom));
+/** Dans une archive, dire aussi quel fichier est en cause. */
+const direProbleme = (nom: string) => (p: Probleme) => { const m = p.ligne ? t.edition.ligne(p.message, p.ligne) : p.message; return p.chemin === nom ? m : `${p.chemin.slice(nom.length + 2)} : ${m}`; };
 const RAYON: Record<Source['type'], string> = { github: 'logiciels', winget: 'logiciels', lien: 'sites', fichiers: 'ressources', aucune: 'procedures' };
 const sourceVide = (t: Source['type']): Source => t === 'github' ? { type: t, depot: '' } : t === 'winget' ? { type: t, id: '' } : t === 'lien' ? { type: t, url: '' } : { type: t };
 
@@ -97,7 +104,7 @@ function Formulaire({ depart, modifier }: { depart: Brouillon; modifier: boolean
   const [conflit, setConflit] = useState<Conflit | null>(null);
   const [adresse, setAdresse] = useState('');
   const [paquets, setPaquets] = useState<Paquet[] | null>(null);
-  const [filtre, setFiltre] = useState('');
+  const [filtre, setFiltre] = useState(''), [examen, setExamen] = useState('');
   const [etiquettes, setEtiquettes] = useState(depart.fiche.entete.etiquettes.join(', '));
   const zone = useRef<HTMLTextAreaElement>(null), choix = useRef<HTMLInputElement>(null), choixDansTexte = useRef<HTMLInputElement>(null);
   const touche = useRef(false), fini = useRef(false), garder = useRef<(() => Promise<void>) | null>(null);
@@ -206,16 +213,27 @@ function Formulaire({ depart, modifier }: { depart: Brouillon; modifier: boolean
     setErreur('');
     try {
       for (const c of await pont.choisirFichiers()) {
-        if (c.taille > LIMITE_PETIT_FICHIER) majB((y) => ({ ...y, gros: [...y.gros.filter((g) => g.chemin !== c.chemin), c] }));
-        else { const base64 = await pont.lireChoisi(c.chemin); majB((y) => ({ ...y, fiche: { ...y.fiche, fichiers: [...y.fiche.fichiers.filter((x) => x.nom !== c.nom), { nom: c.nom, taille: c.taille, base64 }] } })); }
+        setExamen(c.nom);
+        const petit = c.taille <= LIMITE_PETIT_FICHIER, base64 = petit ? await pont.lireChoisi(c.chemin) : '';
+        const { problemes: p, partiel } = await examiner(c.nom, petit ? memoire(depuisBase64(base64)) : lecteurDe(pont, c));
+        const constat = p.length || partiel ? { [c.nom]: { messages: [...new Set([...p.map(direProbleme(c.nom)), ...(partiel ? [t.edition.controlePartiel] : [])])], image: petit && /\.(jpe?g|png|webp)$/i.test(c.nom) } } : {};
+        majB((y) => ({ ...y, garde: p.length || partiel ? false : y.garde, constats: { ...sansConstat(y.constats, c.nom), ...constat },
+          ...(petit ? { fiche: { ...y.fiche, fichiers: [...y.fiche.fichiers.filter((x) => x.nom !== c.nom), { nom: c.nom, taille: c.taille, base64 }] } } : { gros: [...y.gros.filter((g) => g.chemin !== c.chemin), c] }) }));
       }
-    } catch (x) { if (souci(x).genre !== 'annule') setErreur(souci(x).message); }
+    } catch (x) { if (souci(x).genre !== 'annule') setErreur(souci(x).message); } finally { setExamen(''); }
   }
+  /** Retire d'une image sa position, son auteur et ses textes cachés, sans toucher aux pixels. */
+  function nettoyer(nom: string) {
+    const j = f.fichiers.find((x) => x.nom === nom), o = j?.base64 && nettoyerImage(depuisBase64(j.base64)); if (!o) return;
+    majB((y) => ({ ...y, constats: sansConstat(y.constats, nom), fiche: { ...y.fiche, fichiers: y.fiche.fichiers.map((x) => (x.nom === nom ? { ...x, taille: o.length, base64: versBase64(o) } : x)) } }));
+    avis(t.edition.infosRetirees(nom));
+  }
+  const constats = Object.entries(b.constats ?? {}).filter(([nom]) => f.fichiers.some((x) => x.nom === nom) || b.gros.some((x) => x.nom === nom));
 
   const relecture = useMemo(() => controler(f, catalogue), [f, catalogue]);
   const nouvelles = f.images.some((i) => i.base64);
   const manque = s.type === 'github' && !s.depot ? t.edition.donnerAdresseDepotGithubOu : s.type === 'winget' && !s.id ? t.edition.donnerIdentifiantWingetLogiciel : s.type === 'lien' && !/^https:\/\/[^/\s]+\.\S+$/.test(s.url) ? t.edition.donnerAdresseSiteHttps
-    : f.nouvelleCategorie && !categorieValide(f.categorie) ? (f.categorie ? t.edition.nomCategorieDejaPrisPar : t.edition.donnerNomNouvelleCategorie) : !h.titre.trim() ? t.edition.donnerNomFiche : !h.resume.trim() ? t.edition.ecrireLeResume : h.resume.length > 200 ? t.edition.raccourcirResume200Caracteres : nouvelles && !b.relu ? t.edition.relireCapturesPuisCocherCase : '';
+    : f.nouvelleCategorie && !categorieValide(f.categorie) ? (f.categorie ? t.edition.nomCategorieDejaPrisPar : t.edition.donnerNomNouvelleCategorie) : !h.titre.trim() ? t.edition.donnerNomFiche : !h.resume.trim() ? t.edition.ecrireLeResume : h.resume.length > 200 ? t.edition.raccourcirResume200Caracteres : nouvelles && !b.relu ? t.edition.relireCapturesPuisCocherCase : constats.length && !b.garde ? t.edition.regarderFichiers : '';
 
   async function publierFiche(base = b) {
     setErreur(''); setProblemes([]); setConflit(null); setOccupe('publier');
@@ -324,7 +342,7 @@ function Formulaire({ depart, modifier }: { depart: Brouillon; modifier: boolean
             <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => choixDansTexte.current?.click()}><ImagePlus aria-hidden="true" />{t.edition.image}</button>
             <input ref={choixDansTexte} type="file" accept="image/*" multiple hidden aria-label={t.edition.imagePlacerDansTexte} onChange={(e) => { void ajouterImages([...e.target.files ?? []], true); e.target.value = ''; }} />
           </div>}
-          {apercu ? <div className="apercu">{vide && !f.images.length ? <p>{t.edition.rienMontrerPourMoment}</p> : <Guide texte={f.guide} prefixe="a-" image={(x) => urlImage(decodeURIComponent(x).replace(/^(\.\/)?images\//, ''))} lien={(l) => { if (/^https?:/.test(l)) void pont.ouvrir(l); }} />}</div>
+          {apercu ? <div className="apercu">{vide && !f.images.length ? <p>{t.edition.rienMontrerPourMoment}</p> : <Guide texte={f.guide} prefixe="a-" image={(x) => urlImage(decoder(x).replace(/^(\.\/)?images\//, ''))} lien={(l) => { if (/^https?:/.test(l)) void pont.ouvrir(l); }} />}</div>
             : <textarea ref={zone} value={f.guide} aria-label={t.edition.texteDuGuide} spellCheck onChange={(e) => maj({ guide: e.target.value })} onPaste={(e) => { const l = imagesDe(e.clipboardData); if (l.length) { e.preventDefault(); void ajouterImages(l, true); } }} />}
         </section>
 
@@ -348,7 +366,12 @@ function Formulaire({ depart, modifier }: { depart: Brouillon; modifier: boolean
             {b.gros.map((x) => <li key={x.chemin}><span className="fichier-nom">{x.nom}</span><span className="fichier-taille">{t.edition.envoyePublication(octets(x.taille))}</span><button type="button" className="bouton petit" onClick={() => majB((y) => ({ ...y, gros: y.gros.filter((g) => g.chemin !== x.chemin) }))}>{t.edition.retirer3}</button></li>)}
           </ul>
           {b.gros.length > 0 && s.type !== 'fichiers' && <p className="attention">{t.edition.fichierPlus5MoDemande}</p>}
-          <button type="button" className="bouton" onClick={() => void ajouterFichiers()}>{t.edition.ajouterDesFichiers}</button>
+          <button type="button" className="bouton" disabled={!!examen} onClick={() => void ajouterFichiers()}>{examen ? t.edition.controleDe(examen) : t.edition.ajouterDesFichiers}</button>
+          {constats.length > 0 && <div className="constats" role="status">
+            <p><strong>{t.edition.fichiersRevelent}</strong></p>
+            <ul>{constats.map(([nom, c]) => <li key={nom}><span className="fichier-nom">{nom}</span><ul>{c.messages.slice(0, 12).map((m) => <li key={m}>{m}</li>)}</ul>{c.image && <button type="button" className="bouton petit" aria-label={t.edition.retirerInfosDe(nom)} onClick={() => nettoyer(nom)}>{t.edition.retirerInfos}</button>}</li>)}</ul>
+            <label className="case"><input type="checkbox" checked={!!b.garde} onChange={(e) => majB((y) => ({ ...y, garde: e.target.checked }))} />{' '}{t.edition.garderQuandMeme}</label>
+          </div>}
         </section>}
       </fieldset>
 

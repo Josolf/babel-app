@@ -1,6 +1,6 @@
 [package]
 name = "babel"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 license = "MIT"
 rust-version = "1.85"
@@ -27,7 +27,7 @@ sha2 = "0.10"
 hex = "0.4"
 base64 = "0.22"
 keyring = { version = "3", features = ["windows-native"] }
-zip = { version = "4", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls", "system-proxy"] }
 
 [target.'cfg(windows)'.dependencies]

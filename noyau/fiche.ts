@@ -97,7 +97,8 @@ export function liens(guide: string): { image: boolean; texte: string; cible: st
   return resultat;
 }
 
-const decoder = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
+/** Une adresse mal écrite, comme « %zz », est gardée telle quelle au lieu de faire tomber la page. */
+export const decoder = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 
 const nomLisible = (fichier: string) =>
   fichier.replace(/\.[^.]+$/, '').replace(/^\d+[-_ ]*/, '').replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpperCase());

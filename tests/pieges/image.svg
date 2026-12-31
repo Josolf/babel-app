@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="80" height="80" onload="parent.__pirate = 'svg image'">
+  <script>parent.__pirate = 'svg image'; fetch('https://piege.example/svg')</script>
+  <image xlink:href="https://piege.example/dans-svg.png" width="10" height="10"/>
+  <foreignObject width="80" height="80"><iframe xmlns="http://www.w3.org/1999/xhtml" src="https://piege.example/cadre-svg"/></foreignObject>
+  <rect width="80" height="80" fill="#a33"/>
+</svg>

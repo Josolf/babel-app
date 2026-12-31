@@ -155,7 +155,7 @@ async fn envoi_et_export() {
     std::fs::create_dir_all(&sortie).unwrap();
     let p = transferts::exporter(&gh(&url), &c, "<h1>é</h1>", &pieces, &sortie, "fiche.zip", &AtomicBool::new(false), muet()).await.unwrap();
     let mut z = zip::ZipArchive::new(std::fs::File::open(p).unwrap()).unwrap();
-    let mut noms: Vec<_> = z.file_names().map(String::from).collect(); noms.sort();
+    let mut noms: Vec<_> = z.file_names().map(|n| n.unwrap().into_owned()).collect(); noms.sort();
     assert_eq!(noms, ["Ouvrir-moi.html", "images/01-a.webp"]);
     let mut t = String::new(); std::io::Read::read_to_string(&mut z.by_name("Ouvrir-moi.html").unwrap(), &mut t).unwrap();
     assert_eq!(t, "<h1>é</h1>");

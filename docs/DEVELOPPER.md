@@ -12,7 +12,8 @@ babel-app/
 │   ├── decor/        dessin des tours et des salles
 │   └── tests/        essais de l'interface, de la vraie app et du téléphone
 ├── exemple/      bibliothèque inventée, pour la démonstration et les essais
-├── tests/        essais des règles communes
+├── tests/        essais des règles communes, et contenus piégés
+├── outils/       contrôle des bibliothèques utilisées
 └── docs/
 ```
 
@@ -36,11 +37,15 @@ L'interface s'ouvre sur <http://localhost:1430> avec la bibliothèque d'exemple.
 |---|---|
 | Secrets et bibliothèque d'exemple | `npm run verifier` |
 | Règles communes | `npm test` |
-| Interface | `npm test` dans `app` |
+| Interface, contenus piégés compris | `npm test` dans `app` |
 | Programme Windows | `cargo test` dans `app/src-tauri` |
 | Vraie app, vrai GitHub, vrai téléphone | Voir [Mesures](MESURES.md#refaire-les-essais) |
 
 Après une modification de `exemple/`, lancer `npm run index`.
+
+Les textes de l'app sont tous dans `noyau/textes/`, un fichier par langue. Un essai refuse une phrase écrite ailleurs.
+
+`node outils/bibliotheques.mjs` compare les bibliothèques utilisées aux failles connues. GitHub le lance chaque lundi et ouvre un ticket s'il trouve quelque chose.
 
 ## Gérer les fiches sans l'app
 
@@ -57,8 +62,8 @@ Sans argument, il liste ses commandes. Il sait aussi chercher les liens morts, e
 ## Sortir une version
 
 1. Changer `version` dans `app/src-tauri/tauri.conf.json`. Les deux apps la reprennent.
-2. Dans `app`, lancer `npm run livrer`. L'installateur et l'APK arrivent dans `app/dist-livraison`.
+2. Dans `app`, lancer `npm run livrer`. L'installateur, l'APK et `latest.json`, que lisent les apps installées, arrivent dans `app/dist-livraison`.
 3. Décrire la version dans [Versions](VERSIONS.md) : nouveautés et défauts connus. Ce texte devient celui de la Release.
 4. Essayer les deux fichiers, puis les mettre en ligne avec `npm run livrer -- --publier`.
 
-L'APK demande le JDK 17, le SDK Android 34 et une clé de signature, gardée dans le dossier `.babel` du compte Windows. Cette clé n'entre jamais dans le dépôt. Il faut en garder une copie ailleurs : sans elle, une mise à jour ne s'installe plus par-dessus l'ancienne version.
+L'APK demande le JDK 17 et le SDK Android 34. Il faut aussi deux clés de signature, gardées dans le dossier `.babel` du compte Windows : celle de l'APK, et `maj.key` pour les mises à jour Windows (`npx tauri signer generate`). Elles n'entrent jamais dans le dépôt. **Il faut en garder une copie ailleurs** : sans elles, les apps déjà installées refusent les versions suivantes. Quelqu'un qui publie sa propre version de Babel met sa clé publique et son adresse dans `tauri.conf.json`, `Maj.kt` et `build.gradle.kts`.

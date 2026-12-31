@@ -18,6 +18,7 @@ export const pontTauri: Pont = {
   ouvrir: (url) => invoke('ouvrir', { url }),
   choisirFichiers: () => invoke('choisir_fichiers', { titre: t.edition.ajouterFichiersFiche }),
   lireChoisi: (chemin) => invoke('lire_choisi', { chemin }),
+  lireMorceau: async (chemin, debut, fin) => new Uint8Array(await invoke<ArrayBuffer>('lire_morceau', { chemin, debut, fin })),
   envoyer: (d) => invoke('envoyer', d),
   copier: (d) => invoke('copier', d),
   exporter: (d) => invoke('exporter', d),

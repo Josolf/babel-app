@@ -25,6 +25,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -149,7 +150,7 @@ class Principale : Activity() {
             if (c.startsWith("blob/")) {
                 val p = c.removePrefix("blob/").split('/')
                 if (mime.startsWith("text/") || (p.size != 1 && p.size != 3)) return absent
-                reponse(200, mime, gh.blob(if (p.size == 3) "${p[0]}/${p[1]}" else null, p.last().substringBefore('.')),
+                reponse(200, mime, gh.blob(if (p.size == 3) "${p[0]}/${p[1]}" else null, p.last().substringBeforeLast('.')),
                     mapOf("Cache-Control" to "max-age=31536000, immutable", "Content-Security-Policy" to "default-src 'none'; style-src 'unsafe-inline'"))
             } else reponse(200, mime, assets.open(c).use { it.readBytes() }, if (mime == "text/html") mapOf("Content-Security-Policy" to REGLES_PAGE) else emptyMap())
         } catch (_: Exception) { absent }
@@ -187,6 +188,19 @@ class Principale : Activity() {
                 val c = d.getString("chemin")
                 if (choisi(c) > 5L shl 20) throw Erreur("trop_gros", "plusDe5Mo")
                 return Base64.encodeToString(ouvrirChoisi(c).use { it.readBytes() }, Base64.NO_WRAP)
+            }
+            // Un morceau d'un fichier choisi, pour le contrôler sans le charger en entier.
+            "lireMorceau" -> {
+                val c = d.getString("chemin"); val taille = choisi(c); val debut = d.getLong("debut"); val fin = minOf(d.getLong("fin"), taille)
+                if (debut < 0 || fin - debut > 8L shl 20) throw Erreur("trop_gros", "demandeRefusee")
+                return contentResolver.openFileDescriptor(Uri.parse(c), "r")?.use { p ->
+                    FileInputStream(p.fileDescriptor).use { f ->
+                        try { f.channel.position(debut) } catch (_: IOException) { f.skip(debut) }
+                        val o = ByteArray(maxOf(0L, fin - debut).toInt()); var n = 0
+                        while (n < o.size) { val x = f.read(o, n, o.size - n); if (x < 0) break; n += x }
+                        Base64.encodeToString(o, 0, n, Base64.NO_WRAP)
+                    }
+                } ?: throw Erreur("a_rechoisir", "aRechoisir")
             }
             "envoyer" -> {
                 val c = d.getString("chemin"); val taille = choisi(c); val id = d.getString("id")

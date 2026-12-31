@@ -494,6 +494,7 @@ test('G29 : après un usage réel, le journal ne contient rien des fiches', asyn
   await page.evaluate(() => { setTimeout(() => { throw new TypeError('Zibeline secrète'); }); void Promise.reject(new Error('Zibeline secrète')); });
   await ouvrir(page, 'reglages');
   await page.getByText('Lire le journal').click();
+  await expect(page.locator('.journal')).toContainText('page recherche');
   const j = (await page.locator('.journal').innerText()).toLowerCase();
   expect(j).toContain('page recherche'); expect(j).toContain('page fiche'); expect(j).toContain('erreur typeerror'); expect(j).toContain('appel get archive git trees main 200');
   for (const x of ['zibeline', 'secr', 'cafeti', 'camille', 'babel']) expect(j).not.toContain(x);

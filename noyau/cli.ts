@@ -129,11 +129,12 @@ function nouveau(args: string[]): boolean {
   return false;
 }
 
-function scan([chemin]: string[]): boolean {
+async function scan([chemin]: string[]): Promise<boolean> {
   if (!chemin || !existsSync(chemin)) { console.log(AIDE); return true; }
-  const problemes = scanner(resolve(chemin));
+  const { problemes, partiel } = await scanner(resolve(chemin));
   const echec = afficher(problemes);
   console.log(problemes.length ? `\n${problemes.length} point${problemes.length > 1 ? 's' : ''} à regarder.` : 'Rien trouvé.');
+  if (partiel) console.log('Au moins un fichier, très gros, n’a été contrôlé qu’en partie.');
   return echec;
 }
 
@@ -158,5 +159,5 @@ async function liens(): Promise<boolean> {
 }
 
 const [commande, ...reste] = process.argv.slice(2);
-const echec = commande === 'verifier' ? verifier() : commande === 'secrets' ? secrets() : commande === 'index' ? index() : commande === 'nouveau' ? nouveau(reste) : commande === 'scanner' ? scan(reste) : commande === 'liens' ? await liens() : (console.log(AIDE), !!commande);
+const echec = commande === 'verifier' ? verifier() : commande === 'secrets' ? secrets() : commande === 'index' ? index() : commande === 'nouveau' ? nouveau(reste) : commande === 'scanner' ? await scan(reste) : commande === 'liens' ? await liens() : (console.log(AIDE), !!commande);
 process.exitCode = echec ? 1 : 0;

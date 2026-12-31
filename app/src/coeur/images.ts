@@ -5,6 +5,7 @@ import { Souci } from './pont.ts';
 const COTE_MAX = 1920;
 
 export const versBase64 = (o: Uint8Array) => { let s = ''; for (let i = 0; i < o.length; i += 32_768) s += String.fromCharCode(...o.subarray(i, i + 32_768)); return btoa(s); };
+export const depuisBase64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 export const numero = (nom: string) => Number(/^(\d+)/.exec(nom)?.[1] ?? 0);
 
 /** Le prochain nom libre : 03-reglages.webp. */

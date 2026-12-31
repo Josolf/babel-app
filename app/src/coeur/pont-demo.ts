@@ -1,6 +1,10 @@
 import type { Entree } from '../../../noyau/types.ts';
 import { FauxGithub } from './faux-github.ts';
+import { versBase64 } from './images.ts';
 import { Souci, type Avancement, type Connexion, type Pont } from './pont.ts';
+
+/** Un fichier choisi : celui que l'essai a préparé, ou du texte ordinaire. */
+const contenu = (chemin: string) => new Uint8Array((window as any).__choix?.[chemin.slice(3)] ?? new TextEncoder().encode('petit'));
 
 /**
  * Le même contrat que Rust, dans un simple navigateur, sur une copie en mémoire du dossier local.
@@ -81,8 +85,9 @@ export async function creerPontDemo(): Promise<Pont & { faux: FauxGithub; journa
     async annuler(id) { annules.add(id); },
     async montrer(c) { journal.push(`montrer ${c}`); },
     async ouvrir(u) { journal.push(`ouvrir ${u}`); },
-    async choisirFichiers() { return [{ chemin: 'C:\\petit.txt', nom: 'petit.txt', taille: 5 }, { chemin: 'C:\\gros outil.zip', nom: 'gros outil.zip', taille: 40_000_000 }]; },
-    async lireChoisi() { return btoa('petit'); },
+    async choisirFichiers() { if ((window as any).__choix) return Object.entries((window as any).__choix as Record<string, number[]>).map(([nom, o]) => ({ chemin: `C:\\${nom}`, nom, taille: o.length })); return [{ chemin: 'C:\\petit.txt', nom: 'petit.txt', taille: 5 }, { chemin: 'C:\\gros outil.zip', nom: 'gros outil.zip', taille: 40_000_000 }]; },
+    async lireChoisi(c) { return versBase64(contenu(c)); },
+    async lireMorceau(c, a, z) { return contenu(c).slice(a, z); },
     async envoyer(e) { journal.push(`envoyer ${e.nom}`); await secousse(e.id, 40_000_000); const nom = e.nom.replace(/ /g, '-'); faux.releases.find((r) => r.id === e.release)!.assets.push({ id: Date.now(), name: nom, size: 40_000_000, digest: '' }); return { id: 1, nom, taille: 40_000_000, sha256: 'a'.repeat(64) }; },
     async copier(e) { journal.push(`copier ${e.nom}`); await secousse(e.id, 1e6); return { id: 1, nom: e.nom, taille: 1e6, sha256: 'b'.repeat(64) }; },
     async exporter(e) { journal.push(`exporter ${e.nom} ${e.pieces.length}`); (window as any).__page = e.page; await secousse(e.id, e.pieces.length); return `C:\\Téléchargements\\${e.nom}`; },

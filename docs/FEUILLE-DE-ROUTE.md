@@ -1,6 +1,6 @@
 # Feuille de route
 
-Écrite le 30 décembre 2026, après la version 0.4.0. Elle prévoit les 159 idées retenues, réunies en 117 chantiers, l'archive chiffrée et ses rangements, et les protections.
+Écrite le 30 décembre 2026, après la version 0.4.0. Elle prévoit les 163 idées retenues, réunies en 121 chantiers, l'archive chiffrée et ses rangements, et les protections.
 
 ## Reprendre ici
 
@@ -15,7 +15,7 @@ Un numéro est celui de l'idée d'origine. `14+64` : deux idées proches, faites
 |---|---|---|---|---|
 | 1 | 0.5 | Fondations et premières protections | 36, 201 | Séparer l'app et l'archive, mesures de sobriété, textes prêts à traduire, journal technique, P1 à P6 |
 | 2 | 0.6 | Nouvelle archive chiffrée | 60, 31, 32 | A1 à A5, stockage compact |
-| 3 | 0.7 | Ranger son archive où l'on veut | 38+40 | L1 à L6 : GitHub, dossier, serveur, réseau local, Tailscale, téléphone. P7 |
+| 3 | 0.7 | Ranger son archive où l'on veut | 38+40, 202 | L1 à L6 : GitHub, dossier, serveur, réseau local, Tailscale, téléphone. Migrer de l'un à l'autre. P7 |
 | 4 | 0.8 | Copies, coffre et protections | 92, 33+183, 43, 90, 185, 187 | P8 à P10 |
 | 5 | 0.9 | Ajouter plus vite | 2, 1, 3+163, 4+164, 5, 6, 58 |  |
 | 6 | 0.10 | Écrire | 9+101, 102, 103, 26+108, 109, 41+107, 56+105, 104, 106 |  |
@@ -27,6 +27,7 @@ Un numéro est celui de l'idée d'origine. `14+64` : deux idées proches, faites
 | 12 | 0.16 | Partager, et les autres écrans | 84, 85, 87+176+177, 86+178, 91, 88+182, 89, 174, 173, 172 | 174 a sa propre partie sécurité |
 | 13 | 1.0 | La tour vivante | 46, 47, 49, 197, 193, 18, 191, 93, 94+189+195, 95, 98+192, 196, 99 | 197 est dans la Grande Tour |
 | 14 | 1.1 | Le bibliothécaire | 50, 100+200, 112 |  |
+| 15 | 1.2 | Tout vérifier | 203, 204, 205 | Design et confort, puis essai complet, puis sécurité. Toujours en dernier |
 
 L'ordre n'est pas celui des envies. La mise à jour depuis l'app passe en premier, car chaque lot demandera de mettre à jour le PC et le téléphone. L'archive et ses rangements viennent avant tout le reste : chaque fonction s'appuiera dessus, et convertir plus tard coûterait bien plus cher.
 
@@ -83,15 +84,15 @@ Ce que cela change, à accepter :
 
 Règle aussi importante que les fonctions : **l'app doit rester légère, rapide, et ne presque rien consommer.** Une fonction qui dépasse un budget est corrigée ou retirée, pas publiée « pour voir ».
 
-| Mesure | Version 0.4.0 | Budget |
+| Mesure | Version 0.5.0 | Budget |
 |---|---|---|
-| Processeur, accueil ouvert sans rien faire | 0,16 % d'un cœur, sur 40 s | 0,2 % |
+| Processeur, accueil ouvert sans rien faire | 0,12 % d'un cœur, sur 40 s | 0,2 % |
 | Processeur, décor animé, fenêtre au premier plan | | 2 % d'un cœur |
-| Processeur, fenêtre cachée | À mesurer | 0 %, tout s'arrête |
-| Mémoire, fenêtre ouverte | 232 Mo, dont 7 pour Babel et le reste pour le moteur web de Windows | 260 Mo |
+| Processeur, fenêtre cachée | 0,04 % | 0,05 %, tout s'arrête |
+| Mémoire, fenêtre ouverte | 101 Mo, sans compter ce que Windows partage entre programmes ; 232 Mo en le comptant | 260 Mo |
 | Démarrage avec cache | 0,5 s | 1 s |
-| Recherche | 20 ms | 100 ms sur 10 000 fiches |
-| Réseau au démarrage | À mesurer | Moins de 400 Ko pour 10 000 fiches, presque rien si rien n'a changé |
+| Recherche | 66 ms sur 10 000 fiches | 100 ms |
+| Réseau au démarrage | 17 Ko pour 49 fiches | Moins de 400 Ko pour 10 000 fiches, presque rien si rien n'a changé |
 | Installateur, APK | 4,2 Mo, 2,9 Mo | 10 Mo, 8 Mo |
 | Serveur Babel, au repos | | 0 % du processeur, 20 Mo de mémoire |
 | Téléphone, app fermée | Rien ne tourne | Rien, sauf les rappels demandés |
@@ -134,18 +135,20 @@ Tant que l'archive n'est pas chiffrée, rien de sensible n'entre dans Babel.
 
 ## Lot 1 : fondations et premières protections (0.5)
 
+Fait le 31 décembre 2026, sauf P1, qui attend un accord.
+
 ### 36. Mise à jour depuis l'app
-- [ ] Un point discret sur Réglages quand une version existe, avec ses nouveautés et **Mettre à jour**. Jamais d'installation sans clic. La vérification se coupe.
-- [ ] Windows : module de mise à jour de Tauri. Il exige une signature. La clé de signature va dans `~/.babel`, jamais dans le dépôt. Il demande Rust 1.94.
-- [ ] Android : télécharger l'APK, vérifier son empreinte, ouvrir l'installateur du système. Android demande une autorisation la première fois.
-- [ ] Brouillons enregistrés avant l'arrêt de l'app.
+- [x] Un point discret sur Réglages quand une version existe, avec ses nouveautés et **Mettre à jour**. Jamais d'installation sans clic. La vérification se coupe.
+- [x] Windows : module de mise à jour de Tauri. Il exige une signature. La clé de signature va dans `~/.babel`, jamais dans le dépôt. Il demande Rust 1.94.
+- [x] Android : télécharger l'APK, vérifier son empreinte, ouvrir l'installateur du système. Android demande une autorisation la première fois.
+- [x] Brouillons enregistrés avant l'arrêt de l'app.
 - **Prêt quand** : 0.5.0 passe seule à 0.5.1 sur Windows et sur Android, connexion et réglages gardés, et un fichier abîmé ou mal signé est refusé.
 
 ### 201. Les parcours deviennent des fiches comme les autres
 Demandé le 30 décembre 2026. « PC neuf » occupe un gros bouton en haut de l'accueil, alors que ce n'est qu'un usage parmi d'autres.
 
-- [ ] Retirer ces boutons de l'accueil, pour tous les parcours. Chacun devient une carte ordinaire, rangée dans Procédures, trouvée par la recherche et les étiquettes.
-- [ ] La page garde ses étapes à cocher, l'avancement et l'installation des logiciels manquants.
+- [x] Retirer ces boutons de l'accueil, pour tous les parcours. Chacun devient une carte ordinaire, rangée dans Procédures, trouvée par la recherche et les étiquettes.
+- [x] La page garde ses étapes à cocher, l'avancement et l'installation des logiciels manquants.
 - [ ] Au lot 2, dans le nouveau format : un parcours est une fiche qui a des étapes, avec texte, images, rayon et étiquettes au choix. A4 convertit ceux qui existent, cases cochées comprises.
 - **Prêt quand** : rien sur l'accueil ne distingue « PC neuf » d'une autre fiche, et refaire un PC marche comme avant.
 
@@ -155,20 +158,20 @@ Demandé le 30 décembre 2026. « PC neuf » occupe un gros bouton en haut de l'
 - [x] `babel-app` est public : la mise à jour (36) n'a besoin d'aucun accès particulier.
 
 ### Préparer la suite
-- [ ] Mesures de sobriété automatisées, avec la 0.4.0 comme référence.
-- [ ] La tour calcule l'heure de son prochain changement, au lieu de regarder l'heure toutes les 30 secondes.
-- [ ] Tous les textes de l'app dans un fichier par langue, pour l'idée 89. Un test refuse un texte écrit en dur ou manquant.
-- [ ] **Journal technique**, demandé avec l'idée 142 : pour dépanner l'app. Il reste sur l'appareil, 7 jours, taille limitée, et **ne contient ni texte, ni titre, ni clé, ni jeton**. Relu à l'écran avant tout envoi, jamais envoyé tout seul.
+- [x] Mesures de sobriété automatisées, avec la 0.4.0 comme référence.
+- [x] La tour calcule l'heure de son prochain changement, au lieu de regarder l'heure toutes les 30 secondes.
+- [x] Tous les textes de l'app dans un fichier par langue, pour l'idée 89. Un test refuse un texte écrit en dur ou manquant.
+- [x] **Journal technique**, demandé avec l'idée 142 : pour dépanner l'app. Il reste sur l'appareil, 7 jours, taille limitée, et **ne contient ni texte, ni titre, ni clé, ni jeton**. Relu à l'écran avant tout envoi, jamais envoyé tout seul.
 
 ### Protections à faire tout de suite
 Constaté le 30 décembre 2026 : dépôt privé, jeton rangé dans le coffre-fort du système, aucun module web vulnérable connu. Restent ces points.
 
 - [ ] **P1. Branche principale protégée** contre l'effacement et la réécriture de l'historique. Aucune règle n'existe aujourd'hui. C'est un réglage du compte : demander l'accord avant. Prévoir comment l'allègement de l'idée 31 la lève un instant.
-- [ ] **P2. Jeton au plus juste.** « Reprendre la session de ce PC » emprunte à GitHub CLI un accès plus large que Babel. Recommander un jeton limité, signaler des droits en trop et une expiration 14 jours avant.
-- [ ] **P3. Fichiers joints.** Les images sont déjà débarrassées de leur position GPS par la conversion. Vérifier aussi PDF, documents, photos jointes telles quelles et contenu des ZIP : position, auteur, secrets.
-- [ ] **P4. Automatismes GitHub.** Fixer les modules utilisés sur une version exacte, séparer l'étape qui peut écrire de celle qui installe des paquets, contrôler les bibliothèques Rust et Android chaque semaine.
-- [ ] **P5. Contenu venu d'ailleurs.** Jeu d'essai de README, PDF, SVG, pages et adresses `babel://` piégés, rejoué à chaque version.
-- [ ] **P6. Guide de mise en route** : double authentification et codes de secours du compte GitHub.
+- [x] **P2. Jeton au plus juste.** « Reprendre la session de ce PC » emprunte à GitHub CLI un accès plus large que Babel. Recommander un jeton limité, signaler des droits en trop et une expiration 14 jours avant.
+- [x] **P3. Fichiers joints.** Les images sont déjà débarrassées de leur position GPS par la conversion. Vérifier aussi PDF, documents, photos jointes telles quelles et contenu des ZIP : position, auteur, secrets.
+- [x] **P4. Automatismes GitHub.** Fixer les modules utilisés sur une version exacte, séparer l'étape qui peut écrire de celle qui installe des paquets, contrôler les bibliothèques Rust et Android chaque semaine.
+- [x] **P5. Contenu venu d'ailleurs.** Jeu d'essai de README, PDF, SVG, pages et adresses `babel://` piégés, rejoué à chaque version.
+- [x] **P6. Guide de mise en route** : double authentification et codes de secours du compte GitHub.
 
 ---
 
@@ -296,6 +299,20 @@ Pour 10 000 fiches à 2 images, compter environ 430 Mo en AVIF contre 780 en Web
 - [ ] Une archive entière rangée sur le téléphone, avec ou sans autre lieu.
 - [ ] L'ouvrir au PC par le réseau local : à la demande, avec une notification visible. Android peut couper une app qui travaille en arrière-plan et limite certains de ces services à 6 heures par jour. Pour un accès permanent, conseiller un PC ou un serveur.
 - [ ] Rappeler qu'un téléphone se perd ou se casse : proposer aussitôt une copie ailleurs.
+
+### 202. Migrer d'un lieu à un autre
+Demandé le 31 décembre 2026. L1 déplace une fiche ou un rayon à la fois ; ici, on change d'installation.
+
+- [ ] **Un seul mécanisme pour tous les trajets** : GitHub, dossier, serveur, téléphone, dans les deux sens. Le format est le même partout, donc aucun code propre à un trajet : un lieu ajouté plus tard en profite tout de suite.
+- [ ] **Choisir quoi** : toute l'archive, des rayons, des étiquettes, des fiches, ou seulement les gros fichiers. Par exemple, les textes restent sur GitHub et les fichiers lourds vont sur le serveur.
+- [ ] **Choisir comment** : **Déplacer**, ou **Copier** pour essayer un nouveau lieu sans quitter l'ancien.
+- [ ] **Avant de partir** : nombre de fiches, taille, place libre à l'arrivée, limites du lieu (taille des fichiers sur GitHub), durée estimée. Alerte si un contenu sensible part vers GitHub.
+- [ ] Pendant : en arrière-plan, avec pause et vitesse limitée. Coupée, la migration reprend où elle en était. Chaque objet est vérifié à l'arrivée ; rien n'est retiré du départ avant la fin et un accord. L'archive reste utilisable.
+- [ ] Même fiche déjà à l'arrivée : identique, elle est passée ; différente, l'app montre les deux et demande.
+- [ ] Liens, historique, corbeille, favoris et collections suivent. Chaque lieu a ses clés : le contenu est rechiffré sur l'appareil, jamais envoyé en clair.
+- [ ] Partir de GitHub pour de bon : proposer l'allègement (31) ou la suppression du dépôt, qui reste un geste de l'utilisateur. Dire que d'anciennes versions chiffrées y restent sinon.
+- [ ] Les appareils jumelés apprennent seuls le nouveau lieu. La même chose en ligne de commande : `babel migrer <de> <vers>`, avec un essai à blanc.
+- **Prêt quand** : une archive fait GitHub, serveur, dossier, téléphone, puis revient sur GitHub, avec des coupures en route, et son export en clair est identique à celui du départ.
 
 ---
 
@@ -899,6 +916,49 @@ Une vue à part. Chaque fiche ajoutée y est une salle, de la plus ancienne en b
 
 ---
 
+## Lot 15 : tout vérifier (1.2)
+
+Demandé le 31 décembre 2026. Reste le dernier lot, même si d'autres s'ajoutent avant. Dans cet ordre : le design et le confort, puis l'essai complet, puis la sécurité. Changer un écran après l'avoir vérifié obligerait à tout recommencer. Aucune nouvelle fonction ici. Il ne remplace pas les essais de chaque lot : il vérifie que l'ensemble tient, une fois tout réuni.
+
+### 203. Design et confort
+But : une app belle, nette et agréable, où l'on ne cherche jamais comment faire.
+
+- [ ] **Chaque écran regardé**, sur PC et sur téléphone, en sombre et en clair, vide, rempli et en erreur. Captures réunies côte à côte : ce qui ne va pas ensemble se voit tout de suite.
+- [ ] **Cohérence** : mêmes espacements, tailles de texte, boutons, icônes, mots et animations partout. Ce qui se répète est réuni.
+- [ ] **Trop de choses ?** Quatorze lots ajoutent beaucoup de boutons. Compter ce que chaque écran montre, garder l'essentiel, ranger ou retirer le reste. Ce qui est peu utilisé ne se voit que si on le cherche.
+- [ ] **Gestes du quotidien chronométrés** : ajouter, retrouver, modifier, cocher, partager, ouvrir hors ligne. Compter les clics, supprimer ceux qui ne servent à rien.
+- [ ] **Confort** : contraste, zones faciles à toucher d'une main, texte lisible longtemps, clavier complet sur PC, aucun saut de la page pendant qu'elle charge, réponse visible à chaque action.
+- [ ] **Mots** : simples, courts, et une erreur dit toujours quoi faire. Premier démarrage compris sans aide.
+- [ ] **Décor** : tours, salles et icônes de la même main, en pixel art net à toutes les tailles. Il ne gêne jamais la lecture.
+- [ ] **Vraies personnes** : quelques-unes, dont une qui ne connaît pas Babel, font une liste d'actions sans explication. Noter où elles hésitent.
+- [ ] Les changements visibles sont montrés en images, avant et après, et **validés avant d'être intégrés**. Budgets de sobriété tenus.
+- **Prêt quand** : une personne nouvelle réussit les gestes du quotidien sans aide, aucun écran ne détonne, et chaque proposition validée est en place.
+
+### 204. Essai complet
+- [ ] **Liste de tout ce que fait l'app**, tirée de cette feuille de route et de chaque page. Chaque ligne essayée sur Windows et sur Android, avec son résultat. Une case cochée ici sans essai qui le prouve est rouverte.
+- [ ] Chaque type de lieu, et chaque migration de l'un à l'autre. Hors ligne, réseau lent, lieu plein, app coupée au milieu.
+- [ ] Bibliothèque vide, ordinaire, et de 10 000 fiches. Compte neuf d'une autre personne, sur un PC et un téléphone qui n'ont jamais eu Babel.
+- [ ] Mise à jour depuis la 0.5 et depuis chaque version qui a changé le format, sans rien perdre.
+- [ ] Clavier seul, lecteur d'écran, grands textes, petit écran, clair et sombre, chaque langue.
+- [ ] Budgets de sobriété, sur une journée entière d'usage. Tests G1 à G30 rejoués.
+- [ ] Perte totale : à partir d'une copie et de la phrase de secours seulement, retrouver toute la bibliothèque.
+- [ ] Chaque défaut trouvé reçoit un test avant d'être corrigé. Documentation et captures relues avec l'app finale.
+- **Prêt quand** : chaque ligne passe sur les deux appareils, et aucun défaut connu ne perd ou n'expose de données.
+
+### 205. Analyse de sécurité approfondie
+- [ ] Reprendre « [Ce qui est protégé, et ce qui ne l'est pas](#ce-qui-est-protégé-et-ce-qui-ne-lest-pas) » ligne par ligne : qui attaque, par où, et la preuve que la protection tient.
+- [ ] **Chiffrement** : clés, phrase de secours, retrait d'un appareil, retour en arrière. Relu contre la description publique du format, avec des vecteurs d'essai indépendants.
+- [ ] **Ce qui entre** : fiches, README, fichiers joints, archives, imports, adresses `babel://`, QR, NFC, extension, amis. Entrées au hasard en grand nombre sur chaque lecteur de fichiers.
+- [ ] **Ce qui parle au réseau** : serveur, réseau local, Tailscale, lecture dans un navigateur, mises à jour. Essais d'intrusion sur une installation faite pour cela, jamais sur la vraie archive.
+- [ ] **Ce qui reste sur l'appareil** : disque, mémoire, presse-papiers, journaux, copies de Windows et d'Android, captures d'écran.
+- [ ] **Vie privée** : tout ce que GitHub, le serveur, un ami ou un service en ligne peut apprendre, même sans lire le contenu : noms, tailles, dates.
+- [ ] **Fabrication** : bibliothèques, clés de signature, automatismes et réglages du dépôt, historique relu pour les secrets, fichiers publiés comparés au code.
+- [ ] **Regard extérieur** : l'analyse est faite par une session neuve, qui n'a pas écrit le code. Une adresse pour signaler une faille en privé. Audit par des personnes du métier : utile, à décider selon son coût.
+- [ ] Rapport : chaque faille avec sa gravité, sa preuve et sa correction. Puis nouvel essai complet des parties modifiées.
+- **Prêt quand** : aucune faille grave ou importante ouverte, chacune a son test, et ce qui n'est pas protégé est écrit clairement pour l'utilisateur.
+
+---
+
 ## Tests ajoutés
 
 | N° | Dès le lot | Test | Résultat attendu |
@@ -932,6 +992,7 @@ Une vue à part. Chaque fiche ajoutée y est une salle, de la plus ancienne en b
 | G27 | 12 | Navigateur fermé, puis disque et mémoire du navigateur fouillés | Aucune fiche ni session retrouvée sur le disque |
 | G28 | 4 et 7 | Mode voyage et effacement automatique, puis fouille de l'appareil et des copies faites ensuite | Rien de retrouvé |
 | G29 | 1 | Journal technique relu après une semaine d'usage d'essai | Ni texte, ni titre, ni clé, ni jeton |
+| G30 | 3 | Migration entre chaque paire de lieux, coupée au milieu, lieu d'arrivée plein | Reprise sans perte ni doublon, départ intact jusqu'à l'accord |
 
 ## Mis de côté
 

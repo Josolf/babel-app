@@ -1,6 +1,25 @@
 # Mesures
 
-Relevées le 29 décembre 2026 avec la version 0.1.0, sur la vraie app et le vrai dépôt.
+## Ce que l'app consomme
+
+Relevé sur le même PC, avec la même bibliothèque de 49 fiches. Une version qui dépasse un budget n'est pas publiée.
+
+| | 0.4.0 | 0.5.0 | Budget |
+|---|---|---|---|
+| Processeur, fenêtre visible, sans rien faire | 0,15 % d'un cœur | 0,12 % | 0,2 % |
+| Processeur, fenêtre réduite | 0,27 % | 0,04 % | 0,05 % |
+| Mémoire | 103 Mo | 101 Mo | 260 Mo |
+| Démarrage avec cache | 0,48 s | 0,49 s | 1 s |
+| Réseau au démarrage | 6 Ko | 17 Ko, avec la recherche de mise à jour | 400 Ko |
+| Réseau au repos, en 80 secondes | 29 Ko | 0,1 Ko | 0,5 Ko |
+| Recherche dans 10 000 fiches | 66 ms | 66 ms | 100 ms |
+| Sites contactés | GitHub et deux de Microsoft | GitHub | Les lieux choisis |
+
+Le moteur web de Windows cherchait ses propres modules chez Microsoft, une minute après l'ouverture. C'est coupé : Babel n'affiche aucun site, et ce moteur reçoit ses correctifs par Windows. Relevés complets dans [mesures](mesures/).
+
+## Objectifs de départ
+
+Relevés le 29 décembre 2026 avec la version 0.1.0, sur la vraie app et le vrai dépôt.
 
 | N° | Objectif | Mesure | État |
 |---|---|---|---|
@@ -22,6 +41,9 @@ Relevées le 29 décembre 2026 avec la version 0.1.0, sur la vraie app et le vra
 | Fiches, sécurité, écriture | `npm test` |
 | Interface, dont le format téléphone | `npm test` dans `app` |
 | La vraie app Windows, avec le vrai GitHub | `node tests/vraie-app.mjs src-tauri/target/release/babel.exe captures` dans `app`. L'essai lit la bibliothèque du compte connecté, `babel`, et n'écrit que dans `babel-test` |
+| Ce que l'app consomme, comparé aux budgets | `node tests/mesures.mjs src-tauri/target/release/babel.exe` dans `app`. Deux minutes, sans toucher au PC |
+| La mise à jour Windows, de 0.5.0 à 0.5.1 | `node tests/maj-windows.mjs captures` dans `app`. Une app d'essai s'installe à côté de la vraie, puis se désinstalle |
+| La mise à jour Android | `node tests/maj-android.mjs <numéro de série> captures` dans `app`, téléphone allumé et déverrouillé |
 | L'app Android, sur un téléphone relié par adb | `gradlew assembleEssai` dans `app/android`, puis `node tests/telephone.mjs <numéro de série> captures` dans `app`. Une version d'essai s'installe à côté de la vraie, lit et modifie un faux GitHub servi par le PC, puis se désinstalle |
 
-Relevé Android du 30 décembre 2026 (Galaxy S21, Android 15, version d'essai) : les 27 points passent, dont créer, modifier et supprimer une fiche, une photo et un fichier de 6 Mo pris avec les sélecteurs d'Android, le brouillon retrouvé, le conflit avec une modification venue d'ailleurs, le refus d'un jeton en lecture seule, l'actualisation au retour dans l'app, la connexion, les images, la 3D au doigt, les téléchargements avec contrôle d'empreinte, le mode hors ligne et le bouton retour. Réouverture en 1 seconde environ. Reste à essayer avec un vrai jeton.
+Relevé Android du 31 décembre 2026 (Galaxy S21, version d'essai de la 0.5.0) : les 28 points passent, et la mise à jour de 0.5.0 à 0.5.1 aussi. Les 28 points comprennent créer, modifier et supprimer une fiche, une photo et un fichier de 6 Mo pris avec les sélecteurs d'Android, le brouillon retrouvé, le conflit avec une modification venue d'ailleurs, le refus d'un jeton en lecture seule, l'actualisation au retour dans l'app, la connexion, les images, la 3D au doigt, les téléchargements avec contrôle d'empreinte, le mode hors ligne et le bouton retour. Réouverture en 1 seconde environ. Reste à essayer avec un vrai jeton.

@@ -1,7 +1,7 @@
 import { t } from '../../../noyau/textes.ts';
 import { Box, Pencil, Share2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { decouper } from '../../../noyau/fiche.ts';
+import { decoder, decouper } from '../../../noyau/fiche.ts';
 import { ancre } from '../../../noyau/index.ts';
 import { infosCategorie } from '../../../noyau/categories.ts';
 import { type Entree, depotDe } from '../../../noyau/types.ts';
@@ -85,9 +85,11 @@ function Page({ e }: { e: Entree }) {
   }, [pont, avis]);
   const lienDistant = useCallback((h: string) => {
     const c = cheminDans(readme!, h);
+    // Une adresse qui sort du dépôt ne part pas au système : il pourrait l'ouvrir comme un fichier de l'appareil.
+    if (c === null && !/^https?:/i.test(h)) return avis(t.natif.adresseRefusee, 'erreur');
     void pont.ouvrir(c !== null && !/^https?:/i.test(h) ? `https://github.com/${readme!.depot}/blob/HEAD/${c}` : h).catch((x) => avis(souci(x).message, 'erreur'));
   }, [pont, readme, avis]);
-  const imageGuide = useCallback((s: string) => image(e, decodeURIComponent(s).replace(/^(\.\/)?images\//, '')), [image, e]);
+  const imageGuide = useCallback((s: string) => image(e, decoder(s).replace(/^(\.\/)?images\//, '')), [image, e]);
   const imageDistante = useCallback((s: string) => { const c = cheminDans(readme!, s), n = c ? readme!.arbre.get(c) : undefined; return n && c ? pont.urlImage(n.sha, c, readme!.depot) : null; }, [readme, pont]);
 
   const agir = async (quoi: string, faire: () => Promise<void>) => { setOccupe(quoi); try { await faire(); } catch (x) { avis(souci(x).message, 'erreur'); } finally { setOccupe(''); } };
@@ -136,7 +138,7 @@ function Page({ e }: { e: Entree }) {
           {probleme && <p className="erreur" role="alert">{probleme}</p>}
           {guide === null && !probleme && <p role="status">{t.fiche.lectureDuGuide}</p>}
           {guide !== null && (guide.replace(/<!--[\s\S]*?-->/g, '').replace(/^#.*$/gm, '').trim()
-            ? <Guide texte={guide} image={imageGuide} lien={lien} ouvrirImage={(s) => ouvrir(decodeURIComponent(s).replace(/^\.\//, ''))} />
+            ? <Guide texte={guide} image={imageGuide} lien={lien} ouvrirImage={(s) => ouvrir(decoder(s).replace(/^\.\//, ''))} />
             : !source && <div className="vide"><p>{t.fiche.guideResteEcrire}</p><a className="bouton" href={`#/modifier/${e.id}`}>{t.fiche.ecrireLeGuide}</a></div>)}
           {readme && <section className="readme">
             <p className="provenance"><Riche de={t.fiche.readmeDe(source!, readme.horsLigne)} avec={[(x) => <button type="button" className="texte" onClick={() => void pont.ouvrir(`https://github.com/${source}`)}>{x}</button>]} /></p>

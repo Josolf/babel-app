@@ -1,0 +1,47 @@
+# Chaque semaine : les bibliothèques de Babel ont-elles une faille connue ? Un ticket s'ouvre si oui.
+name: Bibliothèques
+on:
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  # Cette étape télécharge des paquets : elle ne peut rien écrire.
+  controler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      rapport: ${{ steps.osv.outputs.rapport }}
+      trouve: ${{ steps.osv.outcome == 'failure' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, package-manager-cache: false }
+      - id: osv
+        continue-on-error: true
+        run: |
+          code=0; node outils/bibliotheques.mjs > rapport.txt 2>&1 || code=$?
+          cat rapport.txt
+          fin="FIN_$(openssl rand -hex 12)"
+          { echo "rapport<<$fin"; head -c 60000 rapport.txt; echo; echo "$fin"; } >> "$GITHUB_OUTPUT"
+          exit $code
+  # Celle-ci peut écrire un ticket : elle n'installe rien et ne lit pas le code.
+  prevenir:
+    needs: controler
+    if: needs.controler.outputs.trouve == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RAPPORT: ${{ needs.controler.outputs.rapport }}
+    steps:
+      - run: |
+          printf '%s\n' "$RAPPORT" > rapport.txt
+          n=$(gh issue list --state open --search 'Bibliothèques à mettre à jour in:title' --json number --jq '.[0].number // empty')
+          if [ -n "$n" ]; then gh issue comment "$n" --body-file rapport.txt; else gh issue create --title 'Bibliothèques à mettre à jour' --body-file rapport.txt; fi

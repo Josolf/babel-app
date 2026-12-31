@@ -1,4 +1,5 @@
 import { t } from '../../../noyau/textes.ts';
+import { depuisBase64 } from './images.ts';
 import { Souci, type Avancement, type Pont } from './pont.ts';
 
 interface Android { appeler(id: number, nom: string, donnees: string): void }
@@ -33,6 +34,7 @@ export function creerPontAndroid(android: Android): Pont {
     majInstaller: () => demander('majInstaller'),
     choisirFichiers: () => demander('choisirFichiers'),
     lireChoisi: (chemin) => demander('lireChoisi', { chemin }),
+    lireMorceau: async (chemin, debut, fin) => depuisBase64(await demander<string>('lireMorceau', { chemin, debut, fin })),
     envoyer: (d) => demander('envoyer', d),
     brouillons: () => demander('brouillons'),
     brouillonEcrire: (id, contenu) => demander('brouillonEcrire', { id, contenu: contenu as object }),

@@ -26,6 +26,19 @@ pub fn nom_valide(s: &str) -> bool {
         && !s.chars().any(|c| c.is_control() || "\\/:*?\"<>|".contains(c))
 }
 
+/// Le type d'une image servie à la page. Jamais une page ni un script.
+fn type_servi(ext: &str) -> Option<&'static str> {
+    Some(match ext { "webp" => "image/webp", "png" => "image/png", "jpg" | "jpeg" => "image/jpeg", "gif" => "image/gif", "svg" => "image/svg+xml", "stl" | "3mf" => "application/octet-stream", _ => return None })
+}
+
+/// L'adresse d'une image : « <empreinte>.<extension> », précédée de « <proprietaire>/<depot>/ » pour un autre dépôt.
+pub fn adresse_image(chemin: &str) -> Option<(Option<&str>, &str, &'static str)> {
+    let (depot, fichier) = match chemin.rsplit_once('/') { Some((d, f)) => (Some(d), f), None => (None, chemin) };
+    let (sha, ext) = fichier.split_once('.')?;
+    let mime = type_servi(ext)?;
+    (sha_valide(sha) && depot.is_none_or(depot_valide)).then_some((depot, sha, mime))
+}
+
 /// Lecture : n'importe quel dépôt visible avec le jeton. Écriture : seulement l'archive et le dépôt de partage, seulement ce que Babel utilise.
 pub fn autoriser(methode: &str, chemin: &str, ecriture: &[String], corps: Option<&serde_json::Value>) -> Res<()> {
     let refus = || Erreur::new("interdit", "demandeRefusee");
@@ -74,6 +87,15 @@ mod tests {
         assert!(autoriser("PATCH", "repos/camille/babel/git/refs/heads/main", D, Some(&json!({"force":true}))).is_err());
         assert!(autoriser("PUT", "repos/camille/babel/contents/README.md", D, Some(&json!({"content":""}))).is_ok());
         assert!(autoriser("PUT", "repos/camille/babel/contents/README.md", D, Some(&json!({"sha":"x"}))).is_err());
+    }
+
+    #[test]
+    fn adresses_piegees() {
+        let sha = "a1".repeat(20);
+        for l in include_str!("../../../tests/pieges/adresses.txt").lines().filter(|l| !l.starts_with('#')) {
+            assert!(adresse_image(&l.replace('Ø', &sha)).is_none(), "{l}");
+        }
+        assert!(adresse_image(&format!("{sha}.webp")).is_some() && adresse_image(&format!("a/b/{sha}.svg")).is_some());
     }
 
     #[test]

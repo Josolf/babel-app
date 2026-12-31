@@ -1,0 +1,19 @@
+{
+ "premier": 1761,
+ "reseauPremier": 113.39,
+ "demarrage": 485,
+ "reseau": 17.18,
+ "repos": 0.12,
+ "memoire": 100.58,
+ "cachee": 0.04,
+ "memoireCachee": 95.28,
+ "reseauRepos": 0.13,
+ "recherche": 66.02,
+ "installateur": 4.22,
+ "apk": 2.87,
+ "programme": 7.3,
+ "sites": [
+  "api.github.com",
+  "github.com"
+ ]
+}

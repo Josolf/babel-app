@@ -98,7 +98,10 @@ class SuiteMaj : BroadcastReceiver() {
                 try { c.startActivity(suite!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { attente?.complete(Erreur("autre", "majRatee", e.javaClass.simpleName)) }
             }
             PackageInstaller.STATUS_SUCCESS -> attente?.complete(null)
-            PackageInstaller.STATUS_FAILURE_ABORTED -> attente?.complete(Erreur("annule", "majAnnulee"))
+            PackageInstaller.STATUS_FAILURE_ABORTED, PackageInstaller.STATUS_FAILURE_BLOCKED -> {
+                val bloquee = s == PackageInstaller.STATUS_FAILURE_BLOCKED || i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty().contains("VERIFICATION")
+                attente?.complete(if (bloquee) Erreur("annule", "majBloquee") else Erreur("annule", "majAnnulee"))
+            }
             else -> attente?.complete(Erreur("autre", "majRatee", i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "$s"))
         }
     }

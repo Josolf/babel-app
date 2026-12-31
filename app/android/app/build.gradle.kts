@@ -56,6 +56,7 @@ android {
     // L'interface vient telle quelle de « npm run build ».
     sourceSets.getByName("main").assets.srcDir("../../dist")
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { buildConfig = true }
 }
+
+kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }

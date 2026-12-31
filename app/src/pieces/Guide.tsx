@@ -4,6 +4,7 @@ import Markdown from 'react-markdown';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize from 'rehype-sanitize';
 import remarkGfm from 'remark-gfm';
+import { decoder } from '../../../noyau/fiche.ts';
 import { ancre } from '../../../noyau/index.ts';
 
 export interface GuideProps {
@@ -37,7 +38,7 @@ export const Guide = memo(function Guide({ texte, image, lien, ouvrirImage, adre
           a: ({ href, children }) => {
             const h = href ?? '';
             if (!lien) return <a href={adresse(h)}>{children}</a>;
-            return <a href={h} onClick={(e) => { e.preventDefault(); if (h.startsWith('#')) document.getElementById(prefixe + decodeURIComponent(h.slice(1)).replace(/^user-content-/, ''))?.scrollIntoView({ behavior: 'smooth' }); else lien(h); }} onAuxClick={(e) => e.preventDefault()}>{children}</a>;
+            return <a href={h} onClick={(e) => { e.preventDefault(); if (h.startsWith('#')) document.getElementById(prefixe + decoder(h.slice(1)).replace(/^user-content-/, ''))?.scrollIntoView({ behavior: 'smooth' }); else lien(h); }} onAuxClick={(e) => e.preventDefault()}>{children}</a>;
           },
           pre: ({ children }) => {
             const code = isValidElement<{ className?: string; children?: ReactNode }>(children) ? children : null;
@@ -45,6 +46,8 @@ export const Guide = memo(function Guide({ texte, image, lien, ouvrirImage, adre
             if (/language-mermaid/.test(code?.props.className ?? '')) return <p className="note">{t.guide.schemaVisibleGithub}</p>;
             return <div className="code"><pre>{children}</pre>{lien && <Copier texte={brut} />}</div>;
           },
+          // Une source d'image viserait un autre site sans passer par « image ».
+          source: () => null,
           table: ({ children }) => <div className="table"><table>{children}</table></div>,
           input: (p) => <input type="checkbox" checked={!!p.checked} readOnly tabIndex={-1} aria-hidden="true" />,
         }}>

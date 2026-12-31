@@ -208,6 +208,19 @@ fn choisi(e: &Etat, chemin: &str) -> Res<PathBuf> {
     if e.choisis.lock().unwrap().contains(&p) { Ok(p) } else { Err(Erreur::new("a_rechoisir", "aRechoisir")) }
 }
 
+/// Un morceau d'un fichier choisi, pour le contrôler sans le charger en entier.
+#[tauri::command]
+async fn lire_morceau(e: State<'_, Etat>, chemin: String, debut: u64, fin: u64) -> Res<tauri::ipc::Response> {
+    use std::io::{Read, Seek, SeekFrom};
+    let p = choisi(&e, &chemin)?;
+    if fin.saturating_sub(debut) > 8 * 1024 * 1024 { return Err(Erreur::new("trop_gros", "demandeRefusee")); }
+    let mut f = std::fs::File::open(p)?;
+    f.seek(SeekFrom::Start(debut))?;
+    let mut v = Vec::new();
+    f.take(fin.saturating_sub(debut)).read_to_end(&mut v)?;
+    Ok(tauri::ipc::Response::new(v))
+}
+
 #[tauri::command]
 fn lire_choisi(e: State<'_, Etat>, chemin: String) -> Res<String> {
     let p = choisi(&e, &chemin)?;
@@ -305,11 +318,6 @@ fn cache_taille(e: State<'_, Etat>) -> u64 { e.cache.taille() }
 #[tauri::command]
 fn cache_vider(e: State<'_, Etat>) -> Res<()> { e.cache.vider() }
 
-/// Les images, et les modèles 3D que l'interface sait dessiner.
-fn type_servi(ext: &str) -> Option<&'static str> {
-    Some(match ext { "webp" => "image/webp", "png" => "image/png", "jpg" | "jpeg" => "image/jpeg", "gif" => "image/gif", "svg" => "image/svg+xml", "stl" | "3mf" => "application/octet-stream", _ => return None })
-}
-
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -341,8 +349,7 @@ pub fn run() {
             tauri::async_runtime::spawn(async move {
                 let e = app.state::<Etat>();
                 let vide = |s: u16| tauri::http::Response::builder().status(s).body(Vec::new()).unwrap();
-                let (depot, fichier) = match chemin.rsplit_once('/') { Some((d, f)) => (Some(d), f), None => (None, chemin.as_str()) };
-                let Some((sha, mime)) = fichier.split_once('.').and_then(|(s, x)| Some((s, type_servi(x)?))) else { return rep.respond(vide(400)) };
+                let Some((depot, sha, mime)) = regles::adresse_image(&chemin) else { return rep.respond(vide(400)) };
                 rep.respond(match e.gh.blob(&e.cache, depot, sha).await {
                     Ok(v) => tauri::http::Response::builder().header("Content-Type", mime).header("Cache-Control", "max-age=31536000, immutable").header("X-Content-Type-Options", "nosniff").header("Access-Control-Allow-Origin", "*").header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'").body(v).unwrap(),
                     Err(_) => vide(404),
@@ -350,7 +357,7 @@ pub fn run() {
             });
         })
         .invoke_handler(tauri::generate_handler![
-            connexion, connecter, creer_depot, deconnecter, pdf, api, texte, telecharger, annuler, montrer, ouvrir, choisir_fichiers, lire_choisi, envoyer, copier, exporter,
+            connexion, connecter, creer_depot, deconnecter, pdf, api, texte, telecharger, annuler, montrer, ouvrir, choisir_fichiers, lire_choisi, lire_morceau, envoyer, copier, exporter,
             winget_installes, winget_installer, brouillon_ecrire, brouillon_supprimer, brouillons, cache_taille, cache_vider, acces, maj::maj_chercher, maj::maj_telecharger, maj::maj_installer
         ])
         .run(tauri::generate_context!())

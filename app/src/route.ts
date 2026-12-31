@@ -1,4 +1,5 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { decoder } from '../../noyau/fiche.ts';
 
 const abonner = (f: () => void) => { addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); };
 export interface Route { page: string; id: string; q: URLSearchParams }
@@ -7,7 +8,7 @@ export function useRoute(): Route {
   const h = useSyncExternalStore(abonner, () => location.hash);
   const [chemin = '', requete = ''] = h.replace(/^#\/?/, '').split('?');
   const [page = '', ...reste] = chemin.split('/');
-  return { page, id: decodeURIComponent(reste.join('/')), q: new URLSearchParams(requete) };
+  return { page, id: decoder(reste.join('/')), q: new URLSearchParams(requete) };
 }
 let retour = false;
 (window as { navigation?: EventTarget }).navigation?.addEventListener('navigate', (e) => { retour = (e as Event & { navigationType: string }).navigationType === 'traverse'; });

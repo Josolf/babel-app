@@ -1,0 +1,17 @@
+# Adresses d'images à refuser, une par ligne. « Ø » : 40 chiffres d'une empreinte valable.
+Ø
+Ø.html
+Ø.js
+Ø.exe
+Ø.png.html
+Ø.html.png
+xyz.png
+../Ø.png
+a/../Ø.png
+a/b/c/Ø.png
+../../user/Ø.png
+a/..%2F../Ø.png
+a/b?x=/Ø.png
+%2e%2e/%2e%2e/Ø.png
+C:/Windows/win.ini
+a/b/../../../user.png

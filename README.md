@@ -50,12 +50,12 @@ Lire, chercher, ajouter et modifier les mêmes fiches. Ce qui est publié d'un c
 
 ## Légère
 
-| | Version 0.4.0 |
+| | Version 0.5.0 |
 |---|---|
 | Ouverture | Environ une demi-seconde, une fois les fiches en cache |
 | Recherche | Environ 20 ms |
-| Au repos | Presque rien : 0,16 % d'un cœur de processeur |
-| Mémoire sur Windows | Environ 230 Mo, presque tout pour le moteur web de Windows |
+| Au repos | Presque rien : 0,1 % d'un cœur de processeur, et aucun échange sur le réseau |
+| Mémoire sur Windows | Environ 100 Mo, presque tout pour le moteur web de Windows |
 
 Au démarrage, elle ne charge que la liste des fiches. Un fichier ne se télécharge que si on clique dessus.
 
@@ -63,7 +63,8 @@ Au démarrage, elle ne charge que la liste des fiches. Un fichier ne se téléch
 
 - **Aucun compte Babel, aucun serveur, aucune statistique.** L'app parle à GitHub, et à winget sur le PC.
 - **La clé d'accès reste sur l'appareil**, dans le Gestionnaire d'identification de Windows, ou chiffrée sur Android. Elle peut être limitée au seul dépôt des fiches.
-- **Un contrôle avant chaque publication** bloque les jetons, clés et mots de passe qu'il reconnaît, et signale les données personnelles.
+- **Un contrôle avant chaque publication** bloque les jetons, clés et mots de passe qu'il reconnaît, et signale les données personnelles. Il regarde aussi dans les fichiers joints : position GPS d'une photo, auteur d'un PDF, contenu d'une archive.
+- **Les mises à jour se font depuis l'app**, seulement après un clic, et seulement si elles sont signées par Babel. La recherche d'une nouvelle version, une fois par jour, se coupe.
 - **Les fiches ne sont pas encore chiffrées.** Le dépôt est privé, mais son contenu reste lisible par quelqu'un qui entrerait dans ton compte GitHub. En attendant, ne rien y mettre de sensible : papiers, factures, mots de passe.
 
 ## La suite
