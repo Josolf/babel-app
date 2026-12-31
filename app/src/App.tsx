@@ -21,6 +21,7 @@ import { Fiche } from './pages/Fiche.tsx';
 import { Parcours } from './pages/Parcours.tsx';
 import { Reglages } from './pages/Reglages.tsx';
 import { Resultats } from './pages/Resultats.tsx';
+import { Filet } from './pieces/Filet.tsx';
 import { aller, useHautDePage, useRoute, versRecherche } from './route.ts';
 
 export function App({ pont }: { pont: Pont }) {
@@ -102,7 +103,7 @@ function Cadre({ ouvrir }: { ouvrir: () => Promise<void> }) {
     {expireBientot(acces, Date.now()) && !erreur && <p className="bandeau" role="status">{t.acces.finBientot(jour(acces!.expire!))} <button type="button" className="texte" onClick={() => void pont.ouvrir('https://github.com/settings/personal-access-tokens')}>{t.acces.renouveler}</button></p>}
     {!route.page && !!etat?.illisibles.length && <div className="bandeau" role="status">{t.app.pagesEnErreur(etat.illisibles.length)}
       <ul>{etat.illisibles.map((x) => <li key={x.chemin}><button type="button" className="texte" onClick={() => void pont.ouvrir(`https://github.com/${connexion.depot}/blob/main/${x.chemin}`)}>{x.chemin}</button> : {x.message}</li>)}</ul></div>}
-    {page ?? (erreur ? <Bloque ouvrir={ouvrir} /> : <main className="vide"><p role="status">{t.app.ouvertureDe(connexion.depot)}</p></main>)}
+    {page ? <Filet key={`${route.page}/${route.id}`}>{page}</Filet> : (erreur ? <Bloque ouvrir={ouvrir} /> : <main className="vide"><p role="status">{t.app.ouvertureDe(connexion.depot)}</p></main>)}
   </>;
 }
 

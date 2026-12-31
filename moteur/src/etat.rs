@@ -75,6 +75,7 @@ impl Contenu {
 /// côte à côte et se compresse mieux. La ligne n de chaque colonne décrit la fiche n.
 #[derive(Serialize, Deserialize, Default)]
 pub struct Table {
+    /// L'adresse, ou seulement sa fin si elle commence comme le titre : `` pour `velo`, `-2` pour `velo-2`.
     id: Vec<String>,
     rayon: Vec<String>,
     jeton: Vec<String>,
@@ -86,7 +87,8 @@ impl Table {
     fn nouvelle<'a>(cartes: impl Iterator<Item = &'a Carte>) -> Self {
         let mut t = Table::default();
         for (n, c) in cartes.enumerate() {
-            t.id.push(c.id.clone());
+            let debut = adresse_du_titre(&c.infos);
+            t.id.push(match c.id.strip_prefix(&debut) { Some(fin) if !debut.is_empty() && (fin.is_empty() || fin.starts_with('-')) => fin.into(), _ => c.id.clone() });
             t.rayon.push(c.rayon.clone());
             t.jeton.push(c.jeton.clone());
             t.date.push(c.date);
@@ -104,8 +106,29 @@ impl Table {
         if self.rayon.len() != n || self.jeton.len() != n || self.date.len() != n || self.infos.values().any(|c| c.len() != n) { return Err(Erreur::abime()); }
         let mut infos: Vec<Map<String, Value>> = vec![Map::new(); n];
         for (k, colonne) in self.infos { for (i, v) in colonne.into_iter().enumerate() { if !v.is_null() { infos[i].insert(k.clone(), v); } } }
-        Ok(self.id.into_iter().zip(self.rayon).zip(self.jeton).zip(self.date).zip(infos).map(|((((id, rayon), jeton), date), infos)| Carte { id, rayon, jeton, date, infos }).collect())
+        // Une adresse entière n'est jamais vide et ne commence jamais par un tiret.
+        let id = self.id.into_iter().zip(&infos).map(|(id, i)| if id.is_empty() || id.starts_with('-') { adresse_du_titre(i) + &id } else { id }).collect::<Vec<_>>();
+        if id.iter().any(|x| !id_valide(x)) { return Err(Erreur::abime()); }
+        Ok(id.into_iter().zip(self.rayon).zip(self.jeton).zip(self.date).zip(infos).map(|((((id, rayon), jeton), date), infos)| Carte { id, rayon, jeton, date, infos }).collect())
     }
+}
+fn adresse_du_titre(infos: &Map<String, Value>) -> String { infos.get("titre").and_then(Value::as_str).map(adresse).unwrap_or_default() }
+/// L'adresse tirée d'un titre. Cette règle fait partie du format : la changer rendrait des catalogues illisibles.
+pub fn adresse(titre: &str) -> String {
+    let mut s = String::new();
+    for c in titre.chars().flat_map(char::to_lowercase) {
+        let c = match c {
+            'a'..='z' | '0'..='9' => c,
+            'à' | 'â' | 'ä' | 'á' | 'ã' => 'a', 'ç' => 'c', 'é' | 'è' | 'ê' | 'ë' => 'e', 'î' | 'ï' | 'í' => 'i', 'ñ' => 'n',
+            'ô' | 'ö' | 'ó' | 'õ' => 'o', 'ù' | 'û' | 'ü' | 'ú' => 'u', 'ÿ' => 'y',
+            'œ' => { s.push('o'); 'e' }
+            'æ' => { s.push('a'); 'e' }
+            _ => '-',
+        };
+        if c != '-' || !(s.is_empty() || s.ends_with('-')) { s.push(c); }
+    }
+    s.truncate(60);
+    s.trim_end_matches('-').into()
 }
 fn poser(m: &mut BTreeMap<String, Value>, cle: String, v: Option<Value>) { match v { Some(v) => { m.insert(cle, v); } None => { m.remove(&cle); } } }
 pub fn grand(rayon: &str) -> &str { rayon.split('/').next().unwrap_or(rayon) }
@@ -248,6 +271,19 @@ mod tests {
         let t: Table = serde_json::from_str(&serde_json::to_string(&Table::nouvelle(l.iter())).unwrap()).unwrap();
         assert_eq!(t.cartes().unwrap(), l);
         assert!(serde_json::from_str::<Table>(r#"{"id":["a"],"rayon":[],"jeton":["b"],"date":[1],"infos":{}}"#).unwrap().cartes().is_err());
+    }
+    #[test]
+    fn adresse_deduite_du_titre() {
+        for (t, a) in [("Réparer le vélo", "reparer-le-velo"), ("  L'œuf : \"Ça\" ! ", "l-oeuf-ca"), ("日本", ""), ("ÉTÉ—2027", "ete-2027"), ("İ", "i")] { assert_eq!(adresse(t), a, "{t}"); }
+        assert_eq!(adresse(&"mot ".repeat(40)).len(), 59);
+        let c = |id: &str, titre: Value| Carte { id: id.into(), rayon: "notes".into(), jeton: "x".into(), date: 1, infos: serde_json::json!({ "titre": titre }).as_object().unwrap().clone() };
+        let l = [c("velo", "Vélo".into()), c("velo-2", "Vélo".into()), c("velos", "Vélo".into()), c("autre", "Vélo".into()), c("x", "日本".into()), c("y", Value::Null), c("a", 3.into())];
+        let t = Table::nouvelle(l.iter());
+        assert_eq!(t.id, ["", "-2", "velos", "autre", "x", "y", "a"]);
+        let relu = t.cartes().unwrap();
+        for (a, b) in relu.iter().zip(&l) { assert_eq!((&a.id, &a.rayon), (&b.id, &b.rayon)); }
+        // Une adresse vide sans titre qui l'explique est refusée.
+        assert!(serde_json::from_str::<Table>(r#"{"id":[""],"rayon":["n"],"jeton":["b"],"date":[1],"infos":{}}"#).unwrap().cartes().is_err());
     }
     #[test]
     fn dates() { assert_eq!((iso(0).as_str(), iso(951_782_400).as_str(), iso(1_798_704_000).as_str()), ("1970-01-01T00:00:00Z", "2000-02-29T00:00:00Z", "2026-12-31T08:00:00Z")); }

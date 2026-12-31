@@ -11,6 +11,8 @@ export const fr = {
     ajouter: 'Ajouter',
     reglages: 'Réglages',
     horsLigneVersionLue: (x: V) => `Hors ligne. Version lue le ${x}.`,
+    pageCassee: 'Cette page ne s’affiche pas',
+    pageCasseeAide: 'Les fiches n’ont pas été touchées. Le journal technique, dans les réglages, dit ce qui s’est passé.',
     reessayer: 'Réessayer',
     seReconnecter: 'Se reconnecter',
     pagesEnErreur: (n: number) => (n > 1 ? `${n} pages du dépôt contiennent une erreur et ne s'affichent pas à jour :` : "Une page du dépôt contient une erreur et ne s'affiche pas à jour :"),

@@ -19,7 +19,9 @@ fn poids(p: &Path) -> (u64, u64) { std::fs::read_dir(p).into_iter().flatten().fl
 
 fn main() {
     let combien: usize = std::env::args().nth(1).and_then(|x| x.parse().ok()).unwrap_or(10_000);
-    let dir = std::env::temp_dir().join(format!("babel-mesure-{}", std::process::id()));
+    // Un dossier en deuxième : l'archive y reste, pour l'essayer dans l'app.
+    let garder = std::env::args().nth(2);
+    let dir = garder.as_ref().map(std::path::PathBuf::from).unwrap_or_else(|| std::env::temp_dir().join(format!("babel-mesure-{}", std::process::id())));
     let hote = |n: &str| Hote { coffre: Arc::new(Memoire::default()), donnees: dir.join(n).join("d"), cache: Arc::new(Cache::new(dir.join(n).join("c"), 300 << 20)), travail: dir.join(n).join("t") };
     let mots: Vec<&str> = include_str!("../src/mots-fr.txt").lines().collect();
     let mut g = 88_172_645_463_325_252u64;
@@ -76,5 +78,5 @@ fn main() {
     let t = Instant::now();
     a.piece("image", &j, "images/a.webp").unwrap();
     println!(", relire {:?}", t.elapsed());
-    std::fs::remove_dir_all(dir).unwrap();
+    if garder.is_some() { println!("phrase : {ph}"); } else { std::fs::remove_dir_all(dir).unwrap(); }
 }

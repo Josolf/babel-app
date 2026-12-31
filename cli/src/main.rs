@@ -153,13 +153,6 @@ fn ouvrir(d: &Demande) -> Fini {
     Ok(())
 }
 
-/// « Détartrer la cafetière » devient « detartrer-la-cafetiere ».
-fn identifiant(titre: &str) -> String {
-    let s: String = sobre(titre).chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
-    let mut s = s.split('-').filter(|x| !x.is_empty()).collect::<Vec<_>>().join("-");
-    s.truncate(60);
-    s.trim_end_matches('-').into()
-}
 /// L'en-tête d'une fiche. Un texte entre guillemets JSON est aussi du YAML : aucun titre ne peut casser l'en-tête.
 fn composer(infos: &Map<String, Value>, guide: &str) -> String {
     let mut s = String::from("---\n");
@@ -191,7 +184,7 @@ fn ajouter(d: &Demande) -> Fini {
     if d.a("copie") { return Err("Une copie se lit seulement. Rien n'a été ajouté.".into()); }
     let (a, _p) = archive(d)?;
     let v = charger(&a)?;
-    let base = Some(identifiant(titre)).filter(|i| id_valide(i)).unwrap_or("fiche".into());
+    let base = Some(babel_moteur::etat::adresse(titre)).filter(|i| id_valide(i)).unwrap_or("fiche".into());
     let id = (1..).map(|n| if n == 1 { base.clone() } else { format!("{base}-{n}") }).find(|i| !v.contenu.fiches.contains_key(i)).expect("un nom reste libre");
     let texte = composer(&infos, &guide);
     dit(a.publier(vec![Changement::Fiche { id: id.clone(), rayon: rayon.into(), base: None, infos, texte, pieces }], &suivre("Envoi")))?;
@@ -292,7 +285,7 @@ mod tests {
     use super::*;
     #[test]
     fn fiche_bien_ecrite() {
-        assert_eq!(identifiant("Détartrer la cafetière : œuf & co"), "detartrer-la-cafetiere-oeuf-co");
+        assert_eq!(babel_moteur::etat::adresse("Détartrer la cafetière : œuf & co"), "detartrer-la-cafetiere-oeuf-co");
         let i = Map::from_iter([("titre".to_string(), json!("Un \"titre\" : piégé\n---")), ("source".into(), json!({ "type": "aucune" }))]);
         assert_eq!(composer(&i, " Texte.\n\n"), "---\ntitre: \"Un \\\"titre\\\" : piégé\\n---\"\nsource: {\"type\":\"aucune\"}\netat: actif\npartage: prive\n---\n\nTexte.\n");
     }

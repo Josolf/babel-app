@@ -112,6 +112,43 @@ mod tests {
         let z = |v: &[u8]| zstd::bulk::compress(v, 19).unwrap().len();
         assert!(z(&ranger(&s).unwrap()) * 10 < z(&s) * 8, "{} contre {}", z(&ranger(&s).unwrap()), z(&s));
     }
+    /// Vingt modèles : lisses, plats, en grille, désordonnés, énormes, minuscules, aux valeurs impossibles.
+    #[test]
+    fn g4_vingt_modeles() {
+        let mut g = 0x9E37_79B9_7F4A_7C15u64;
+        let mut tirer = move || { g ^= g << 13; g ^= g >> 7; g ^= g << 17; g as u32 };
+        let mut stl = |n: usize, attribut: u16, normale: bool, point: &mut dyn FnMut(&mut dyn FnMut() -> u32, usize, usize) -> [f32; 3]| {
+            let mut v = format!("{:80}", "Babel").into_bytes();
+            v.extend((n as u32).to_le_bytes());
+            for t in 0..n {
+                let p = [0, 1, 2].map(|k| point(&mut tirer, t, k));
+                let (u, w) = ([0, 1, 2].map(|k| p[1][k] - p[0][k]), [0, 1, 2].map(|k| p[2][k] - p[0][k]));
+                let x = if normale { let x = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; let l = x.iter().map(|a| a * a).sum::<f32>().sqrt(); x.map(|a| a / l) } else { [0.; 3] };
+                for f in x.iter().chain(p.iter().flatten()) { v.extend(f.to_le_bytes()); }
+                v.extend(attribut.to_le_bytes());
+            }
+            v
+        };
+        let grille = |pas: f32| move |_: &mut dyn FnMut() -> u32, t: usize, k: usize| { let (x, y) = ((t / 2) % 30, t / 60); let c = [[(0, 0), (1, 0), (0, 1)], [(1, 0), (1, 1), (0, 1)]][t % 2][k]; [(x + c.0) as f32 * pas, (y + c.1) as f32 * pas, ((x * y) as f32).sin() * pas] };
+        let mut l = vec![sphere(2, 0), sphere(25, 0), sphere(90, 0), sphere(12, 0x8000)];
+        for pas in [1e-20, 0.001, 0.1, 1., 1e10, 1e30] { l.push(stl(900, 0, true, &mut grille(pas))); }
+        l.push(stl(900, 0, false, &mut grille(0.4)));
+        l.push(stl(900, 3, true, &mut grille(0.4)));
+        // Au hasard entre 0 et 100, aux millièmes, puis n'importe quels bits : NaN, infinis, zéros négatifs.
+        l.push(stl(500, 0, true, &mut |r, _, _| [0; 3].map(|_| r() as f32 / u32::MAX as f32 * 100.)));
+        l.push(stl(500, 0, true, &mut |r, _, _| [0; 3].map(|_| (r() % 100_000) as f32 / 1000.)));
+        l.push(stl(500, 0, true, &mut |r, _, _| [0; 3].map(|_| f32::from_bits(r()))));
+        l.push(stl(300, 0, false, &mut |r, _, _| [f32::NAN, -0., if r() % 2 == 0 { f32::INFINITY } else { 0. }]));
+        // Tous les points au même endroit, un seul triangle, une bande, des couleurs dans les attributs.
+        l.push(stl(700, 0, true, &mut |_, _, _| [1.5; 3]));
+        l.push(stl(1, 0, true, &mut |_, _, k| [k as f32, (k * k) as f32, 0.]));
+        l.push(stl(800, 0, true, &mut |_, t, k| [(t + k) as f32 * 0.5, (k % 2) as f32, (t as f32 * 0.1).cos()]));
+        let mut c = sphere(20, 0); let n = u32_de(&c, 80) as usize; for t in 0..n { c[84 + t * 50 + 48] = t as u8; } l.push(c);
+        assert_eq!(l.len(), 20);
+        let mut gagnes = 0;
+        for (i, s) in l.iter().enumerate() { if let Some(m) = ranger(s) { gagnes += 1; assert!(ouvrir(&m).unwrap() == *s, "modèle {i}"); } }
+        assert!(gagnes >= 15, "{gagnes} modèles rangés en maille");
+    }
     #[test]
     fn autre_chose_reste_tel_quel() {
         assert!(ranger(b"solid cube\nendsolid cube\n").is_none() && ranger(&[]).is_none() && ranger(&sphere(3, 0)[1..]).is_none());

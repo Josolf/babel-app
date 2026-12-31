@@ -1,9 +1,11 @@
 // Ce que l'app consomme vraiment, comparé aux budgets : node tests/mesures.mjs <babel.exe> [résultat.json]
 // Se sert de la session GitHub CLI et de la bibliothèque du compte connecté, en lecture seule. Ne pas toucher au PC pendant les deux minutes de l'essai.
+// Avec BABEL_ARCHIVE (un dossier fait par « cargo run --release --example mesure 10000 <dossier> » dans moteur) et BABEL_PHRASE, l'archive chiffrée de ce
+// dossier remplace d'abord celle du dépôt d'essai babel-test-archive, et c'est elle qui est mesurée.
 // Tout le réseau de l'app passe par un relais local qui compte les octets et note les sites contactés, sans rien pouvoir lire : tout est chiffré.
 import { chromium } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { cpus, tmpdir } from 'node:os';
@@ -12,7 +14,14 @@ import { chercher, preparer } from '../../noyau/recherche.ts';
 
 const [exe, sortie] = process.argv.slice(2), ici = import.meta.dirname, REPOS = 40;
 const gh = (c, brut) => execFileSync('gh', ['api', c, ...(brut ? ['-H', 'Accept: application/vnd.github.raw+json'] : [])], { encoding: 'utf8', maxBuffer: 1 << 28 });
-const depot = `${JSON.parse(gh('user')).login}/babel`, catalogue = JSON.parse(gh(`repos/${depot}/contents/catalogue.json`, true));
+const { BABEL_ARCHIVE: archive, BABEL_PHRASE: phrase } = process.env, login = JSON.parse(gh('user')).login, depot = archive ? `${login}/babel-test-archive` : `${login}/babel`;
+let fiches;
+if (archive) {
+  const { vider } = await import('./commun-chiffree.mjs'); if (!vider()) throw new Error(`${depot} n'existe pas : lancer d'abord vraie-chiffree.mjs`);
+  const copie = mkdtempSync(join(tmpdir(), 'babel-essai-')); cpSync(join(archive, 'lieu'), copie, { recursive: true });
+  for (const a of [['init', '-q', '-b', 'main'], ['add', '-A'], ['-c', 'user.name=Babel', '-c', 'user.email=babel@example.com', 'commit', '-qm', 'Babel'], ['push', '-qf', `https://github.com/${depot}.git`, 'main']]) execFileSync('git', a, { cwd: copie, stdio: ['ignore', 'ignore', 'pipe'] });
+  rmSync(copie, { recursive: true, force: true, maxRetries: 8, retryDelay: 500 });
+} else fiches = JSON.parse(gh(`repos/${depot}/contents/catalogue.json`, true)).entrees.length;
 /** Les seuls sites qu'une bibliothèque sur GitHub a besoin de joindre. */
 const PERMIS = /^(api|uploads|objects|codeload|release-assets)?\.?(github\.com|githubusercontent\.com)$/;
 
@@ -48,7 +57,7 @@ async function lancer() {
   const t = Date.now();
   app = spawn(exe, [], { env: { ...process.env, HTTPS_PROXY: porte, HTTP_PROXY: porte, BABEL_DONNEES: donnees, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=9334 --proxy-server=${porte}`, WEBVIEW2_USER_DATA_FOLDER: join(donnees, 'vue') } });
   for (let i = 0; !nav && i < 100; i++) nav = await chromium.connectOverCDP('http://127.0.0.1:9334').catch(() => attendre(50));
-  await nav.contexts()[0].pages()[0].locator('.rayon, .carte, main h1').first().waitFor();
+  await nav.contexts()[0].pages()[0].locator('.rayons, .carte, main h1').first().waitFor();
   return Date.now() - t;
 }
 const lacher = async () => { await nav?.close().catch(() => {}); nav = null; };
@@ -59,13 +68,24 @@ async function repos() { const a = releve(app.pid); await attendre(REPOS * 1000)
 const m = {}, sites = new Set();
 const relever = () => { for (const h of compte.keys()) sites.add(h); };
 try {
-  m.premier = await lancer(); await attendre(6000); m.reseauPremier = reseau(); relever(); await fermer();
+  m.premier = await lancer();
+  const page = () => nav.contexts()[0].pages()[0];
+  if (archive) {
+    const p = page(); await p.getByRole('heading', { name: 'Ouvrir mon Babel' }).waitFor(); await attendre(1500); const avant = reseau(), t = Date.now();
+    await p.evaluate((phrase) => window.__TAURI_INTERNALS__.invoke('moteur', { nom: 'ouvrir.phrase', donnees: { phrase, nom: 'Mesures' } }), phrase); await p.reload(); await p.locator('.rayons').first().waitFor().catch(async (e) => { await p.screenshot({ path: 'mesures-rate.png' }); throw new Error(`${e.message}\n${await p.locator('body').innerText()}`); });
+    m.ouverture = Date.now() - t; await attendre(3000); m.reseauOuverture = reseau() - avant;
+    await attendre(5000); // le cache et la recherche se préparent après l'affichage
+    m.rechercheApp = await p.evaluate(async () => { let pire = 0; for (const q of ['maison', 'chat jardin', 'xqz', 'a']) { const t = performance.now(); location.hash = `#/recherche?q=${encodeURIComponent(q)}`; await new Promise((ok) => { const f = () => { const r = document.querySelector('main.resultats'); if (r && r.getAttribute('aria-busy') !== 'true' && document.querySelector('input[type=search]')?.value === q) ok(); else requestAnimationFrame(f); }; requestAnimationFrame(f); }); pire = Math.max(pire, performance.now() - t); } return pire; });
+    fiches = (await p.evaluate(() => window.__TAURI_INTERNALS__.invoke('moteur', { nom: 'charger', donnees: { connu: '' } }))).fiches?.length;
+  }
+  await attendre(6000); m.reseauPremier = reseau(); relever(); await fermer();
   m.demarrage = await lancer(); await attendre(6000); m.reseau = reseau();
   await lacher(); await attendre(9000);
   const avant = reseau(), visible = await repos(); m.repos = visible.cpu; m.memoire = visible.memoire;
   fenetre(app.pid, 6); await attendre(4000);
   const cachee = await repos(); m.cachee = cachee.cpu; m.memoireCachee = cachee.memoire; m.reseauRepos = reseau() - avant; relever();
   fenetre(app.pid, 9);
+  if (archive) { await fermer(); await lancer(); await nav.contexts()[0].pages()[0].evaluate(() => window.__TAURI_INTERNALS__.invoke('deconnecter')); } // la clé d'essai quitte Windows
 } finally { await fermer(); relais.close(); rmSync(donnees, { recursive: true, force: true, maxRetries: 8, retryDelay: 500 }); }
 
 const mots = 'imprimante serveur reseau image tableau script windows musique lampe clavier sauvegarde modele photo recette voyage jardin'.split(' ');
@@ -78,12 +98,13 @@ m.installateur = livre('Babel-Setup.exe'); m.apk = livre('Babel.apk'); m.program
 const BUDGETS = [
   ['repos', 'Processeur, fenêtre visible, sans rien faire', 0.2, "% d'un cœur"], ['cachee', 'Processeur, fenêtre réduite', 0.05, "% d'un cœur"],
   ['memoire', 'Mémoire', 260, 'Mo'], ['memoireCachee', 'Mémoire, fenêtre réduite', 260, 'Mo'], ['demarrage', 'Démarrage avec cache', 1000, 'ms'], ['premier', 'Premier démarrage, sans cache', 3000, 'ms'],
+  ['ouverture', 'Première ouverture avec les huit mots, jusqu’aux rayons', 5000, 'ms'], ['reseauOuverture', 'Réseau de cette ouverture, tout compris', 500, 'Ko'], ['rechercheApp', 'Recherche dans l’app, jusqu’à l’affichage', 250, 'ms'],
   ['reseau', 'Réseau au démarrage', 400, 'Ko'], ['reseauPremier', 'Réseau au premier démarrage, images comprises', null, 'Ko'], ['reseauRepos', 'Réseau au repos, pendant 80 s', 0.5, 'Ko'],
   ['recherche', 'Recherche dans 10 000 fiches', 100, 'ms'], ['installateur', 'Installateur Windows', 10, 'Mo'], ['apk', 'APK Android', 8, 'Mo'], ['programme', 'Programme Windows', null, 'Mo'],
 ];
 let rates = 0;
 const nombre = (x) => x.toLocaleString('fr', { maximumFractionDigits: x < 10 ? 2 : 0 });
-console.log(`Bibliothèque de ${catalogue.entrees.length} fiches, ${cpus().length} cœurs.\n`);
+console.log(`Bibliothèque ${archive ? 'chiffrée ' : ''}de ${fiches} fiches, ${cpus().length} cœurs.\n`);
 for (const [c, quoi, budget, unite] of BUDGETS) {
   if (m[c] === undefined) continue;
   const trop = budget !== null && m[c] > budget; if (trop) rates++;

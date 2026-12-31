@@ -74,7 +74,18 @@ interface Reponse {
 }
 
 const VIDE = { titre: '', resume: '', etiquettes: [], etat: 'actif', source: { type: 'aucune' }, partage: 'prive', voir_aussi: [], images: [], fichiers: [], liens: [], manques: [] } as const;
-const entreeDe = (c: Carte): Entree => ({ ...VIDE, ...c.infos, id: c.id, categorie: c.rayon, jeton: c.jeton } as unknown as Entree);
+const objet = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+const LISTES: Record<string, (x: unknown) => boolean> = { images: (x) => objet(x) && typeof x.nom === 'string', fichiers: (x) => objet(x) && typeof x.nom === 'string' };
+/** Un autre outil a pu écrire cette carte : ce qui n'a pas la forme attendue est ignoré, plutôt que de casser toute la liste. */
+function entreeDe(c: Carte): Entree {
+  const e: Record<string, unknown> = { ...c.infos };
+  for (const [k, v] of Object.entries(VIDE)) {
+    const x = e[k];
+    if (Array.isArray(v)) e[k] = Array.isArray(x) ? x.filter(LISTES[k] ?? ((y) => typeof y === 'string')) : v;
+    else if (typeof v === 'string' ? typeof x !== 'string' : !objet(x) || typeof x.type !== 'string') e[k] = v;
+  }
+  return { ...e, titre: e.titre || c.id, id: c.id, categorie: c.rayon, jeton: c.jeton } as unknown as Entree;
+}
 /** Ce qu'une carte montre et ce que la recherche lit, rien d'autre : le reste se relit dans la fiche. */
 export function infosDe(e: Entree): Record<string, unknown> {
   const { id: _i, categorie: _c, jeton: _j, fichiers: _f, partage: _p, licence: _l, verifie_le: _v, images, ...reste } = e;

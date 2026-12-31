@@ -200,6 +200,19 @@ test('Entretien : vérifier relit tout, alléger demande une confirmation', asyn
   await expect(page.locator('.avis')).toContainText('allégé');
 });
 
+test('une carte mal formée, écrite par un autre outil, ne casse ni la liste, ni la recherche, ni sa fiche', async ({ page }) => {
+  await ouvrir(page);
+  await moteur(page, (m) => { const c = m.fiches.get('veilleuse'); m.fiches.set('veilleuse', { ...c, infos: { titre: 3, resume: null, etiquettes: ['a', 7, null], images: 2, source: 'x', fichiers: [{}], liens: {} } }); });
+  await page.evaluate(() => { location.hash = '#/reglages'; });
+  await page.getByRole('button', { name: 'Actualiser' }).first().click();
+  await page.evaluate(() => { location.hash = '#/'; });
+  await expect(page.locator('.rayons')).toBeVisible();
+  await page.evaluate(() => { location.hash = '#/recherche?q=veilleuse'; });
+  await expect(page.locator('.carte', { hasText: 'veilleuse' })).toBeVisible();
+  await page.evaluate(() => { location.hash = '#/fiche/veilleuse'; });
+  await expect(page.locator('.fiche-texte')).toBeVisible();
+});
+
 test('Entretien : exporter en clair prévient, puis dit où c’est écrit', async ({ page }) => {
   await ouvrir(page, 'reglages');
   await page.locator('summary', { hasText: 'Exporter en clair' }).click();
@@ -212,7 +225,7 @@ test('Entretien : exporter en clair prévient, puis dit où c’est écrit', asy
 test('Conflit : la version de l’autre appareil est montrée, et la mienne se publie par-dessus seulement si je le veux', async ({ page }) => {
   await ouvrir(page, 'modifier/veilleuse');
   await page.locator('textarea').fill('Ma version.');
-  await moteur(page, (m) => { const c = m.fiches.get('veilleuse'), v = m.versions.get(c.jeton), jeton = 'Jautre01'; m.versions.set(jeton, { ...v, jeton, texte: v.texte + '\n\nVersion de l’autre.', avant: [{ jeton: v.jeton, date: v.date, appareil: v.appareil }] }); m.fiches.set('veilleuse', { ...c, jeton }); });
+  await moteur(page, (m) => { const c = m.fiches.get('veilleuse'), v = m.versions.get(c.jeton), neuf = 'Jautre01'; m.versions.set(neuf, { ...v, jeton: neuf, texte: v.texte + '\n\nVersion de l’autre.', avant: [{ jeton: v.jeton, date: v.date, appareil: v.appareil }] }); m.fiches.set('veilleuse', { ...c, jeton: neuf }); });
   await page.getByRole('button', { name: 'Publier les modifications' }).click();
   await expect(page.locator('.conflit')).toContainText('Version de l’autre.');
   expect(await moteur(page, (m) => m.fiches.get('veilleuse').jeton)).toBe('Jautre01');
