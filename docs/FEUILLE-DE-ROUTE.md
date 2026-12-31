@@ -86,14 +86,14 @@ Règle aussi importante que les fonctions : **l'app doit rester légère, rapide
 
 | Mesure | Version 0.6.0 | Budget |
 |---|---|---|
-| Processeur, accueil ouvert sans rien faire | 0,12 % d'un cœur, sur 40 s | 0,2 % |
+| Processeur, accueil ouvert sans rien faire | 0,18 % d'un cœur, sur 2 minutes | 0,2 % |
 | Processeur, décor animé, fenêtre au premier plan | | 2 % d'un cœur |
-| Processeur, fenêtre cachée | 0,04 % | 0,05 %, tout s'arrête |
-| Mémoire, fenêtre ouverte | 101 Mo, sans compter ce que Windows partage entre programmes ; 232 Mo en le comptant | 260 Mo |
+| Processeur, fenêtre cachée | 0 % | 0,05 %, tout s'arrête |
+| Mémoire, fenêtre ouverte | 98 Mo, 126 Mo avec 10 000 fiches, sans compter ce que Windows partage entre programmes | 260 Mo |
 | Démarrage avec cache | 0,5 s | 1 s |
-| Recherche | 66 ms sur 10 000 fiches | 100 ms |
+| Recherche | 16 ms sur 10 000 fiches, 82 ms jusqu'à l'affichage | 100 ms |
 | Réseau au démarrage | 379 Ko de données la première fois pour 10 000 fiches, 7 Ko ensuite | Moins de 400 Ko pour 10 000 fiches, presque rien si rien n'a changé |
-| Installateur, APK | @INST@, 5,9 Mo | 10 Mo, 8 Mo |
+| Installateur, APK | 5,3 Mo, 5,9 Mo | 10 Mo, 8 Mo |
 | Serveur Babel, au repos | | 0 % du processeur, 20 Mo de mémoire |
 | Téléphone, app fermée | Rien ne tourne | Rien, sauf les rappels demandés |
 

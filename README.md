@@ -57,6 +57,7 @@ Lire, chercher, ajouter et modifier les mêmes fiches. Ce qui est publié d'un c
 | Recherche | Environ 20 ms |
 | Au repos | Presque rien : 0,1 % d'un cœur de processeur, et aucun échange sur le réseau |
 | Mémoire sur Windows | Environ 100 Mo, presque tout pour le moteur web de Windows |
+| Avec 10 000 fiches | 379 Ko à recevoir la première fois, 7 Ko ensuite |
 
 Au démarrage, elle ne charge que la liste des fiches. Un fichier ne se télécharge que si on clique dessus.
 

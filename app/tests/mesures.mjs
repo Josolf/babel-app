@@ -1,5 +1,5 @@
 // Ce que l'app consomme vraiment, comparé aux budgets : node tests/mesures.mjs <babel.exe> [résultat.json]
-// Se sert de la session GitHub CLI et de la bibliothèque du compte connecté, en lecture seule. Ne pas toucher au PC pendant les deux minutes de l'essai.
+// Se sert de la session GitHub CLI et de la bibliothèque du compte connecté, en lecture seule. Ne pas toucher au PC pendant les cinq minutes de l’essai.
 // Avec BABEL_ARCHIVE (un dossier fait par « cargo run --release --example mesure 10000 <dossier> » dans moteur) et BABEL_PHRASE, l'archive chiffrée de ce
 // dossier remplace d'abord celle du dépôt d'essai babel-test-archive, et c'est elle qui est mesurée.
 // Tout le réseau de l'app passe par un relais local qui compte les octets et note les sites contactés, sans rien pouvoir lire : tout est chiffré.
@@ -12,7 +12,7 @@ import { cpus, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chercher, preparer } from '../../noyau/recherche.ts';
 
-const [exe, sortie] = process.argv.slice(2), ici = import.meta.dirname, REPOS = 40;
+const [exe, sortie] = process.argv.slice(2), ici = import.meta.dirname, REPOS = 120;
 const gh = (c, brut) => execFileSync('gh', ['api', c, ...(brut ? ['-H', 'Accept: application/vnd.github.raw+json'] : [])], { encoding: 'utf8', maxBuffer: 1 << 28 });
 const { BABEL_ARCHIVE: archive, BABEL_PHRASE: phrase } = process.env, login = JSON.parse(gh('user')).login, depot = archive ? `${login}/babel-test-archive` : `${login}/babel`;
 let fiches;
@@ -99,7 +99,7 @@ const BUDGETS = [
   ['repos', 'Processeur, fenêtre visible, sans rien faire', 0.2, "% d'un cœur"], ['cachee', 'Processeur, fenêtre réduite', 0.05, "% d'un cœur"],
   ['memoire', 'Mémoire', 260, 'Mo'], ['memoireCachee', 'Mémoire, fenêtre réduite', 260, 'Mo'], ['demarrage', 'Démarrage avec cache', 1000, 'ms'], ['premier', 'Premier démarrage, sans cache', 3000, 'ms'],
   ['ouverture', 'Première ouverture avec les huit mots, jusqu’aux rayons', 5000, 'ms'], ['reseauOuverture', 'Réseau de cette ouverture, tout compris', 500, 'Ko'], ['rechercheApp', 'Recherche dans l’app, jusqu’à l’affichage', 250, 'ms'],
-  ['reseau', 'Réseau au démarrage', 400, 'Ko'], ['reseauPremier', 'Réseau au premier démarrage, images comprises', null, 'Ko'], ['reseauRepos', 'Réseau au repos, pendant 80 s', 0.5, 'Ko'],
+  ['reseau', 'Réseau au démarrage', 400, 'Ko'], ['reseauPremier', 'Réseau au premier démarrage, images comprises', null, 'Ko'], ['reseauRepos', 'Réseau au repos, pendant quatre minutes', 0.5, 'Ko'],
   ['recherche', 'Recherche dans 10 000 fiches', 100, 'ms'], ['installateur', 'Installateur Windows', 10, 'Mo'], ['apk', 'APK Android', 8, 'Mo'], ['programme', 'Programme Windows', null, 'Mo'],
 ];
 let rates = 0;

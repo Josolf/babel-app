@@ -1,0 +1,20 @@
+{
+ "premier": 1618,
+ "reseauPremier": 171.73,
+ "demarrage": 490,
+ "reseau": 6.01,
+ "repos": 0.18,
+ "memoire": 98.35,
+ "cachee": 0,
+ "memoireCachee": 96.04,
+ "reseauRepos": 0.13,
+ "recherche": 12.46,
+ "installateur": 5.3,
+ "apk": 5.87,
+ "programme": 10.04,
+ "sites": [
+  "api.github.com",
+  "github.com",
+  "release-assets.githubusercontent.com"
+ ]
+}
