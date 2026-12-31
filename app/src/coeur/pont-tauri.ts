@@ -29,6 +29,10 @@ export const pontTauri: Pont = {
   brouillonSupprimer: (id) => invoke('brouillon_supprimer', { id }),
   cacheTaille: () => invoke('cache_taille'),
   cacheVider: () => invoke('cache_vider'),
+  acces: () => invoke('acces'),
+  majChercher: () => invoke('maj_chercher'),
+  majTelecharger: () => invoke('maj_telecharger'),
+  majInstaller: () => invoke('maj_installer'),
   urlImage: (sha, nom, depot) => `http://babel.localhost/${depot ? `${depot}/` : ''}${sha}.${extension(nom)}`,
   suivre: (f) => { const fin = listen<Avancement>('avancement', (e) => f(e.payload)); return () => { void fin.then((x) => x()); }; },
 };

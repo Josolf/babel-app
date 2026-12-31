@@ -8,10 +8,14 @@ import '@fontsource/alegreya-sans/800.css';
 import './style.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
+import { observer, surveiller } from './coeur/journal.ts';
+import { VERSION } from './coeur/maj.ts';
 import { creerPontAndroid } from './coeur/pont-android.ts';
 import { pontTauri } from './coeur/pont-tauri.ts';
 import { lireTheme, poserTheme } from './pages/Reglages.tsx';
 
 poserTheme(lireTheme());
+const lieu = '__TAURI_INTERNALS__' in window ? 'windows' : 'Android' in window ? 'telephone' : 'demonstration';
+surveiller(VERSION, lieu);
 const pont = '__TAURI_INTERNALS__' in window ? pontTauri : 'Android' in window ? creerPontAndroid(window.Android as never) : import.meta.env.DEV ? await (await import('./coeur/pont-demo.ts')).creerPontDemo() : null;
-createRoot(document.getElementById('racine')!).render(pont ? <App pont={pont} /> : <p>{t.app.babelOuvreAvecSonApplication}</p>);
+createRoot(document.getElementById('racine')!).render(pont ? <App pont={observer(pont)} /> : <p>{t.app.babelOuvreAvecSonApplication}</p>);

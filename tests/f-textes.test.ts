@@ -11,8 +11,10 @@ const SANS = /noyau\/(cli\.ts|textes|salles\.ts)|faux-github|pont-demo/;
 const sources = [...fichiers('app/src', /\.tsx?$/), ...fichiers('noyau', /\.ts$/)].filter((f) => !SANS.test(f));
 
 /** Ce qui ressemble à une phrase sans en être une : réglages techniques, mise en page, noms propres et syntaxe. */
-const TECHNIQUE = [/^\s*(winget|git) /, /^Bearer /, /:root\{/, /```/, /^<!-- /, /<head>|<!doctype /, /^…$/, /^\.cartes a$/, /^image\/|^application\//, /^[\w-]+(\[[^\]]*\])?( [>.#\w[-][\w[\]=":.()-]*)+$/];
+const TECHNIQUE = [/^\s*(winget|git) /, /^Bearer ?$/, /^https:\/\/\S+$/, /:root\{/, /```/, /^<!-- /, /<head>|<!doctype /, /^…$/, /^\.cartes a$/, /^image\/|^application\//, /^[\w-]+(\[[^\]]*\])?( [>.#\w[-][\w[\]=":.()-]*)+$/];
 const phrase = (s: string) => /[à-ÿÀ-ß’«»…]|\p{L}{2,}['’ ]\p{L}/u.test(s) && !TECHNIQUE.some((r) => r.test(s));
+/** Un mot seul avec sa majuscule : un bouton ou un titre, sauf pour ces noms de touches, d'erreurs et d'outils. */
+const MOT_SEUL = /^\p{Lu}\p{Ll}{2,}( :)?\s*$/u, NOMS = /^(Escape|Enter|Home|Files|Contents|Error|Souci|Babel|Android|Bearer) ?$/;
 const ATTRIBUTS_LUS = /^(aria-label|title|alt|placeholder|label)$/;
 
 test('textes : aucune phrase écrite en dur dans l’interface ni dans les règles', () => {
@@ -27,7 +29,7 @@ test('textes : aucune phrase écrite en dur dans l’interface ni dans les règl
         if (/^(className|style)$/.test(nom)) return;
         if (ATTRIBUTS_LUS.test(nom) && n.initializer && ts.isStringLiteral(n.initializer) && /^\p{Lu}\p{Ll}/u.test(n.initializer.text)) { note(n, n.initializer.text); return; }
       }
-      if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n) || ts.isTemplateMiddleOrTemplateTail(n)) && phrase(n.text)) note(n, n.text);
+      if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n) || ts.isTemplateMiddleOrTemplateTail(n)) && (phrase(n.text) || (MOT_SEUL.test(n.text) && !NOMS.test(n.text)))) note(n, n.text);
       ts.forEachChild(n, voir);
     };
     voir(source);
@@ -38,7 +40,7 @@ test('textes : aucune phrase écrite en dur dans l’interface ni dans les règl
 test('textes : tout ce qui est écrit sert', () => {
   const tout = sources.map(lire).join('\n'), oublies: string[] = [];
   for (const [section, l] of Object.entries(t)) {
-    if (['natif', 'salles', 'tours', 'chromas'].includes(section)) continue;
+    if (['natif', 'droits', 'salles', 'tours', 'chromas'].includes(section)) continue;
     for (const k of Object.keys(l)) if (!new RegExp(`\\bt\\.${section}\\.${k}\\b`).test(tout)) oublies.push(`${section}.${k}`);
   }
   assert.deepEqual(oublies, []);

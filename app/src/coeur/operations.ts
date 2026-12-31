@@ -152,7 +152,7 @@ export async function changerEtat(pont: PontApi, depot: string, entree: Pick<Ent
 /** Supprime la fiche, la retire des « voir aussi » et des parcours. Refuse si un guide mène encore à elle. */
 export async function supprimer(pont: PontApi, depot: string, entree: Pick<Entree, 'id' | 'categorie' | 'titre'>, confirmation: string): Promise<Instantane | null> {
   if (confirmation.trim() !== entree.titre) throw new Souci('saisie', t.operations.nomSaisiNeCorrespondPas);
-  const { instantane } = await publier(pont, depot, `Suppression : ${entree.titre}`, async (base) => {
+  const { instantane } = await publier(pont, depot, `${t.operations.suppression} : ${entree.titre}`, async (base) => {
     const catalogue = await catalogueDe(base);
     const citent = catalogue.entrees.filter((e) => e.id !== entree.id && e.liens.includes(entree.id));
     if (citent.length) throw new Souci('saisie', t.operations.guideMeneFicheRetirerLien(citent.map((e) => t.operations.entreGuillemets(e.titre)).join(', ')));

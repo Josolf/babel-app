@@ -9,6 +9,9 @@ export interface Avancement { id: string; recu: number; total: number | null }
 export interface Paquet { id: string; nom: string }
 export interface Piece { nom: string; origine: Origine; sha256?: string }
 
+/** Une version de Babel plus récente que celle-ci. */
+export interface Nouvelle { version: string; notes: string }
+
 export interface PontApi { api(methode: string, chemin: string, corps?: unknown, cacheDabord?: boolean): Promise<Reponse>; texte(sha: string, depot?: string): Promise<string> }
 
 export interface Pont extends PontApi {
@@ -35,12 +38,19 @@ export interface Pont extends PontApi {
   brouillonSupprimer(id: string): Promise<void>;
   cacheTaille(): Promise<number>;
   cacheVider(): Promise<void>;
+  /** Ce que GitHub a dit du jeton dans ses réponses, sans rien lui demander. */
+  acces(): Promise<{ droits: string | null; expire: string | null }>;
+  majChercher(): Promise<Nouvelle | null>;
+  /** Télécharge et vérifie. L'avancement est suivi sous le nom « maj ». */
+  majTelecharger(): Promise<void>;
+  /** Ferme l'app : enregistrer les brouillons avant. */
+  majInstaller(): Promise<void>;
   /** `depot` : pour une image d'un autre dépôt que l'archive. */
   urlImage(sha: string, nom: string, depot?: string): string;
   suivre(f: (a: Avancement) => void): () => void;
 }
 
-export type Genre = 'hors_ligne' | 'jeton' | 'refuse' | 'limite' | 'introuvable' | 'conflit' | 'saisie' | 'annule' | 'corrompu' | 'a_rechoisir' | 'autre' | (string & {});
+export type Genre = 'hors_ligne' | 'jeton' | 'refuse' | 'limite' | 'introuvable' | 'conflit' | 'saisie' | 'annule' | 'corrompu' | 'a_rechoisir' | 'autorisation' | 'autre' | (string & {});
 
 export class Souci extends Error {
   genre: Genre; valeur: string;

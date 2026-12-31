@@ -17,7 +17,7 @@ export function Galerie({ vues, ouverte, ouvrir }: { vues: Vue[]; ouverte: numbe
   const v = vues[actuel]!;
   return (
     <section className="galerie" aria-label={t.galerie.captures} onKeyDown={(e) => { if (ouverte === null && vues.length > 1 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); changer(actuel + (e.key === 'ArrowLeft' ? -1 : 1)); } }}>
-      <button type="button" className="grande" onClick={() => ouvrir(actuel)} aria-label={`Agrandir : ${v.legende || 'capture'}`}><img src={v.url} alt={v.legende} /></button>
+      <button type="button" className="grande" onClick={() => ouvrir(actuel)} aria-label={t.guide.agrandir(v.legende || t.galerie.uneCapture)}><img src={v.url} alt={v.legende} /></button>
       <p className="legende">{v.legende}</p>
       {vues.length > 1 && (
         <div className="bande-cadre">

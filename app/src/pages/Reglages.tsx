@@ -1,3 +1,5 @@
+import { MiseAJour } from '../pieces/MiseAJour.tsx';
+import { effacerJournal, lireJournal } from '../coeur/journal.ts';
 import { Riche } from '../pieces/Riche.tsx';
 import { langue, t } from '../../../noyau/textes.ts';
 import { useEffect, useState } from 'react';
@@ -18,7 +20,8 @@ function habiller(t: Theme) {
 }
 
 export function Reglages() {
-  const { pont, connexion, reconnecter, avis, etat, rafraichir, chargement } = useBabel();
+  const { pont, connexion, reconnecter, avis, etat, rafraichir, chargement, acces } = useBabel();
+  const [journal, setJournal] = useState('');
   const [theme, setTheme] = useState(lireTheme);
   const [cache, setCache] = useState<number | null>(null);
   const [partagees, setPartagees] = useState<Partagee[]>([]);
@@ -44,9 +47,29 @@ export function Reglages() {
         <p className="aide">{connexion.origine === 'gh' ? t.reglages.connecteAvecSessionGithubCli : pont.telephone ? t.reglages.connecteAvecJetonChiffreTelephone : t.reglages.connecteAvecJetonGardeDans}</p>
       </section>
       <section>
+        <h2>{t.acces.titre}</h2>
+        {acces?.droits ? <>
+          <p>{t.acces.troplarge}</p>
+          <ul className="droits">{acces.droits.map((d) => <li key={d}>{(t.droits as Record<string, string>)[d] ?? d}</li>)}</ul>
+          <button type="button" className="bouton" onClick={() => void essayer(async () => { await pont.deconnecter(); await reconnecter(); })}>{t.acces.utiliserJetonLimite}</button>
+        </> : connexion.origine === 'jeton' && etat && !etat.horsLigne && <p>{t.acces.limite}</p>}
+        {acces?.expire && <p>{t.acces.fin(jour(acces.expire))}</p>}
+        <p><button type="button" className="texte" onClick={() => void essayer(() => pont.ouvrir('https://github.com/Josolf/babel-app/blob/main/docs/INSTALLER.md#protéger-son-compte-github'))}>{t.acces.protegerCompte}</button></p>
+      </section>
+      <section>
         <h2>{t.reglages.lectureHorsLigne}</h2>
         <p>{t.reglages.fichesDejaOuvertesRestentLisibles(cache === null ? '…' : octets(cache))}</p>
         <button type="button" className="bouton" onClick={() => void essayer(async () => { await pont.cacheVider(); setCache(await pont.cacheTaille()); avis(t.reglages.copiesHorsLigneEffacees); })}>{t.reglages.effacerCesCopies}</button>
+      </section>
+      <MiseAJour />
+      <section>
+        <h2>{t.journal.titre}</h2>
+        <p>{t.journal.explication}</p>
+        <details onToggle={(e) => { if (e.currentTarget.open) setJournal(lireJournal()); }}>
+          <summary>{t.journal.lire}</summary>
+          <pre className="journal" tabIndex={0}>{journal || t.journal.vide}</pre>
+          <div className="actions"><button type="button" className="bouton" disabled={!journal} onClick={() => void navigator.clipboard.writeText(journal).then(() => avis(t.journal.copie))}>{t.journal.copier}</button><button type="button" className="bouton" disabled={!journal} onClick={() => { effacerJournal(); setJournal(''); }}>{t.journal.effacer}</button></div>
+        </details>
       </section>
     </main>
   );

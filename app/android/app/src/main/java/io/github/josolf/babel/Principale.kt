@@ -42,6 +42,7 @@ class Principale : Activity() {
     private lateinit var cache: Cache
     private lateinit var gh: Github
     private lateinit var coffre: Coffre
+    private lateinit var maj: Maj
     private val fils = Executors.newFixedThreadPool(6)
     private val enCours = ConcurrentHashMap<String, AtomicBoolean>()
     private val enregistres = ConcurrentHashMap.newKeySet<String>()
@@ -56,6 +57,7 @@ class Principale : Activity() {
         cache = Cache(File(cacheDir, "github"), 300L shl 20)
         coffre = Coffre(this)
         gh = Github(cache).apply { jeton = coffre.lire(); coffre.depot?.let { depot = it } }
+        maj = Maj(this, gh)
         if (BuildConfig.ESSAI) WebView.setWebContentsDebuggingEnabled(true)
         vue = WebView(this)
         vue.settings.apply {
@@ -171,7 +173,11 @@ class Principale : Activity() {
         when (nom) {
             "connexion" -> return JSONObject().put("depot", gh.depot).put("partage", "${gh.depot}-partage").put("connecte", gh.jeton != null).put("origine", if (gh.jeton != null) "jeton" else JSONObject.NULL).put("gh", false)
             "connecter" -> connecter(d.getString("jeton").trim(), d.optString("depot").trim())
-            "deconnecter" -> { coffre.oublier(); gh.jeton = null; cache.vider() }
+            "deconnecter" -> { coffre.oublier(); gh.jeton = null; gh.droits = null; gh.expire = null; cache.vider() }
+            "acces" -> return JSONObject().put("droits", gh.droits ?: JSONObject.NULL).put("expire", gh.expire ?: JSONObject.NULL)
+            "majChercher" -> return maj.chercher()
+            "majTelecharger" -> maj.telecharger(avancement("maj"))
+            "majInstaller" -> maj.installer()
             "api" -> {
                 val m = d.optString("methode", "GET")
                 return if (m == "GET") gh.appeler(d.getString("chemin"), d.optBoolean("cacheDabord")) else gh.modifier(m, d.getString("chemin"), d.optJSONObject("corps"))
@@ -224,7 +230,7 @@ class Principale : Activity() {
         if (jeton.isEmpty() || jeton.any { it.code !in 33..126 }) throw Erreur("saisie", "jetonInvalide")
         if (voulu.isNotEmpty() && !Regles.depot(voulu)) throw Erreur("saisie", "formeDepot")
         val ancien = gh.jeton
-        gh.jeton = jeton
+        gh.jeton = jeton; gh.droits = null; gh.expire = null
         try {
             val depot = "${gh.compte()}/babel".let { voulu.ifEmpty { it } }
             if (!gh.existe(depot)) throw Erreur("saisie", "depotIntrouvable", depot)
@@ -267,5 +273,5 @@ class Principale : Activity() {
         lancer(Intent(Intent.ACTION_VIEW).setDataAndType(u, contentResolver.getType(u)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) ||
             lancer(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) || throw Erreur("autre", "dansTelechargements")
     }
-    private fun lancer(i: Intent) = try { startActivity(i); true } catch (_: ActivityNotFoundException) { false }
+    fun lancer(i: Intent) = try { startActivity(i); true } catch (_: ActivityNotFoundException) { false }
 }

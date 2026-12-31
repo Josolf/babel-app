@@ -437,3 +437,73 @@ test('Chromas : chaque combinaison donne une image lisible', async ({ page }) =>
       vues += await page.locator('.chromas').evaluate(async (e) => { const l = [...e.querySelectorAll('img')]; while (l.some((i) => !i.src)) await new Promise((r) => setTimeout(r, 10)); await Promise.all(l.map((i) => i.decode())); return new Set(l.map((i) => i.src)).size; }); } }
   expect(vues).toBe(61 * 4);
 });
+
+test('Mise à jour : un point discret, les nouveautés, et rien sans un clic', async ({ page }) => {
+  await ouvrir(page, '', 'maj');
+  const lien = page.getByRole('link', { name: /Réglages/ });
+  await expect(lien.getByRole('img', { name: 'Babel 99.0.0 est disponible' })).toBeVisible();
+  expect((await journal(page)).filter((x) => x.startsWith('maj'))).toEqual(['maj chercher']);
+  await lien.click();
+  await expect(page.getByRole('heading', { name: 'Babel 99.0.0 est disponible' })).toBeVisible();
+  await expect(page.locator('.nouveautes strong')).toHaveText('première');
+  // Une saisie en cours est enregistrée avant que l'app se ferme.
+  await page.getByRole('button', { name: 'Mettre à jour' }).click();
+  await expect(page.getByText('Installation…')).toBeVisible();
+  expect((await journal(page)).filter((x) => x.startsWith('maj'))).toEqual(['maj chercher', 'maj telecharger', 'maj installer']);
+  // Une seule vérification par jour, même après un redémarrage ; le point reste.
+  await page.reload(); await expect(lien.getByRole('img')).toBeVisible();
+  expect((await journal(page)).filter((x) => x.startsWith('maj'))).toEqual([]);
+});
+
+test('Mise à jour refusée ou en attente d’autorisation : expliquée, et la vérification se coupe', async ({ page }) => {
+  await ouvrir(page, 'reglages', 'maj-refusee');
+  await page.getByRole('button', { name: 'Mettre à jour' }).click();
+  await expect(page.getByRole('alert')).toContainText('la version actuelle reste en place');
+  expect(await journal(page)).not.toContain('maj installer');
+  await page.evaluate(() => localStorage.removeItem('babel.maj'));
+  await page.goto('/?scenario=maj-autorisation#/reglages');
+  await page.getByRole('button', { name: 'Mettre à jour' }).click();
+  await expect(page.getByRole('alert')).toContainText('Autoriser Babel');
+  await page.getByRole('button', { name: 'Mettre à jour' }).click();
+  await expect(page.getByText('Installation…')).toBeVisible();
+  expect((await journal(page)).filter((x) => x === 'maj telecharger')).toHaveLength(1);
+  await page.goto('/?scenario=maj#/reglages');
+  await page.getByRole('checkbox', { name: /Vérifier une fois par jour/ }).uncheck();
+  await page.reload(); await page.getByRole('heading', { name: 'Mises à jour' }).waitFor();
+  expect((await journal(page)).filter((x) => x.startsWith('maj'))).toEqual([]);
+  await expect(page.getByRole('link', { name: /Réglages/ }).getByRole('img')).toHaveCount(0);
+});
+
+test('P2 : droits en trop signalés, fin du jeton annoncée quatorze jours avant, jeton limité proposé en premier', async ({ page }) => {
+  await ouvrir(page, 'reglages', 'large');
+  const acces = page.locator('section', { has: page.getByRole('heading', { name: 'Accès à GitHub' }) });
+  await expect(acces.getByRole('listitem')).toHaveCount(3);
+  await expect(acces).toContainText('tous les dépôts du compte');
+  await acces.getByRole('button', { name: 'Passer à un jeton limité' }).click();
+  await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('Se connecter avec un jeton limité');
+  await expect(page.getByRole('heading', { level: 2 }).nth(1)).toHaveText('Ou reprendre la session de ce PC');
+  await ouvrir(page, '', 'expire');
+  await expect(page.locator('.bandeau')).toContainText('Le jeton GitHub est valable jusqu');
+});
+
+test('G29 : après un usage réel, le journal ne contient rien des fiches', async ({ page }) => {
+  await ouvrir(page);
+  await page.getByRole('searchbox').fill('cafetière'); await page.locator('.carte').first().click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await ouvrir(page, 'nouveau'); await page.getByLabel('Nom', { exact: true }).fill('Zibeline secrète');
+  await page.evaluate(() => { setTimeout(() => { throw new TypeError('Zibeline secrète'); }); void Promise.reject(new Error('Zibeline secrète')); });
+  await ouvrir(page, 'reglages');
+  await page.getByText('Lire le journal').click();
+  const j = (await page.locator('.journal').innerText()).toLowerCase();
+  expect(j).toContain('page recherche'); expect(j).toContain('page fiche'); expect(j).toContain('erreur typeerror'); expect(j).toContain('appel get archive git trees main 200');
+  for (const x of ['zibeline', 'secr', 'cafeti', 'camille', 'babel']) expect(j).not.toContain(x);
+  await page.getByRole('button', { name: 'Effacer', exact: true }).click();
+  await expect(page.locator('.journal')).toContainText('Rien pour l');
+});
+
+test('Une saisie quittée aussitôt n’est pas perdue', async ({ page }) => {
+  await ouvrir(page, 'nouveau');
+  await page.getByLabel('Nom', { exact: true }).fill('Écrit très vite');
+  await page.getByRole('link', { name: /Réglages/ }).click();
+  await expect(page.getByRole('link', { name: 'Écrit très vite' })).toBeVisible();
+});

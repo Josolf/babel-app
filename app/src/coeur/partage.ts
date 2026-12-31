@@ -115,7 +115,7 @@ export async function partager(pont: Pont, partage: string, e: Entree, d: { guid
   // Les liens vers d'autres fiches mèneraient à un dépôt privé : on ne garde que leur texte.
   const guide = d.guide.replace(/(^|[^!])\[([^\]]+)\]\((?:\.\.\/)[^)]*\)/g, '$1$2').replace(/<!--[\s\S]*?-->/g, '');
   const page = [`# ${e.titre}`, e.resume, ...(obtenir.length ? [t.publication.telecharger, obtenir.join('\n')] : []), couverture.trim(), guide.trim(), suite.trim(), ...(e.licence ? [t.document.licence(e.licence)] : []), t.publication.tousOutilsPartagesReadmeMd].filter(Boolean).join('\n\n') + '\n';
-  await publier(pont, partage, `Partage : ${e.titre}`, async ({ arbre, lire }) => {
+  await publier(pont, partage, `${t.publication.partage} : ${e.titre}`, async ({ arbre, lire }) => {
     const liste = arbre.has('partage.json') ? JSON.parse(await lire('partage.json')) as Partagee[] : [];
     const neuve = trier([...liste.filter((p) => p.id !== e.id), { id: e.id, titre: e.titre, resume: e.resume, categorie: e.categorie }]);
     const changements: Changements = new Map();
@@ -130,7 +130,7 @@ export async function partager(pont: Pont, partage: string, e: Entree, d: { guid
 }
 
 export async function retirer(pont: PontApi, partage: string, id: string): Promise<void> {
-  await publier(pont, partage, `Retrait : ${id}`, async ({ arbre, lire }) => {
+  await publier(pont, partage, `${t.publication.retrait} : ${id}`, async ({ arbre, lire }) => {
     const reste = (JSON.parse(await lire('partage.json')) as Partagee[]).filter((p) => p.id !== id);
     const changements: Changements = new Map();
     for (const c of arbre.keys()) if (c.startsWith(`${id}/`)) changements.set(c, null);

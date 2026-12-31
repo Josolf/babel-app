@@ -21,7 +21,11 @@ const demo: Plugin = {
   },
 };
 
+// BABEL_VERSION : pour essayer une mise à jour, sans toucher au fichier.
+const version = process.env.BABEL_VERSION ?? JSON.parse(readFileSync(join(import.meta.dirname, 'src-tauri/tauri.conf.json'), 'utf8')).version;
+
 export default defineConfig({
+  define: { __VERSION__: JSON.stringify(version) },
   plugins: [react(), demo],
   clearScreen: false,
   optimizeDeps: { include: ['three', 'three/examples/jsm/controls/OrbitControls.js', 'three/examples/jsm/loaders/3MFLoader.js', 'three/examples/jsm/loaders/STLLoader.js'] },

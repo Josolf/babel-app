@@ -16,7 +16,12 @@ pub struct Github {
     /// https://api.github.com, sauf pendant les tests.
     pub api: String,
     pub envoi: String,
+    pub acces: RwLock<Acces>,
 }
+
+/// Lu dans les réponses de GitHub, sans demande de plus. `droits` n'existe que pour les jetons au compte entier.
+#[derive(Serialize, Default, Clone, Debug, PartialEq)]
+pub struct Acces { pub droits: Option<String>, pub expire: Option<String> }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct Reponse {
@@ -48,7 +53,7 @@ impl Github {
             .read_timeout(Duration::from_secs(30))
             .build()
             .expect("client HTTP");
-        Self { client, jeton: RwLock::new(None), partage: RwLock::new(format!("{depot}-partage")), depot: RwLock::new(depot), api: api.into(), envoi: envoi.into() }
+        Self { client, jeton: RwLock::new(None), partage: RwLock::new(format!("{depot}-partage")), depot: RwLock::new(depot), api: api.into(), envoi: envoi.into(), acces: Default::default() }
     }
 
     pub fn depot(&self) -> String { self.depot.read().unwrap().clone() }
@@ -65,6 +70,15 @@ impl Github {
             }
         }
         r
+    }
+
+    pub fn noter_acces(&self, h: &header::HeaderMap) {
+        let lire = |n: &str| h.get(n).and_then(|v| v.to_str().ok()).map(String::from);
+        let (droits, expire) = (lire("x-oauth-scopes"), lire("github-authentication-token-expiration"));
+        if droits.is_none() && expire.is_none() { return; }
+        let mut a = self.acces.write().unwrap();
+        if droits.is_some() { a.droits = droits; }
+        if expire.is_some() { a.expire = expire; }
     }
 
     pub async fn appeler(&self, cache: &Cache, methode: &str, chemin: &str, corps: Option<Value>, cache_dabord: bool) -> Res<Reponse> {
@@ -89,6 +103,7 @@ impl Github {
                 None => Err(e.into()),
             },
         };
+        self.noter_acces(rep.headers());
         let statut = rep.status().as_u16();
         let entier = |n: &str| rep.headers().get(n).and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok());
         let reste = entier("x-ratelimit-remaining");

@@ -53,13 +53,8 @@ export function Connexion({ pont, etat, fini }: { pont: Pont; etat: Etat; fini: 
     <main className="connexion"><MaTour /><div>
       <h1>{t.connexion.babel}</h1>
       <p className="accroche">{t.connexion.toutQueTuVeuxGarder}</p>
-      {etat.gh && <section>
-        <h2>{t.connexion.reprendreSessionPc}</h2>
-        <p>{t.connexion.githubCliDejaConnectePc}</p>
-        <button type="button" className="bouton fort" disabled={occupe} onClick={() => void connecter(true)}>{occupe ? t.connexion.connexion : t.connexion.continuerAvecSession}</button>
-      </section>}
       <section>
-        <h2>{etat.gh ? t.connexion.ouAvecJeton : t.connexion.seConnecterAvecJetonGithub}</h2>
+        <h2>{t.connexion.seConnecterAvecJetonGithub}</h2>
         <ol>
           <li><Riche de={t.connexion.ouvrirPageJetons} avec={[(x) => <button type="button" className="texte" onClick={() => ouvrir(pageJetons(pont.telephone ? 'telephone' : 'PC'))}>{x}</button>]} /></li>
           <li>{t.connexion.dansRepositoryAccessChoisirOnly}{!pont.telephone && <>{' '}<Riche de={t.connexion.ilExistePasEncore} avec={[(x) => <button type="button" className="texte" onClick={() => ouvrir('https://github.com/new?name=babel&visibility=private')}>{x}</button>]} /></>}</li>
@@ -68,10 +63,15 @@ export function Connexion({ pont, etat, fini }: { pont: Pont; etat: Etat; fini: 
         <form onSubmit={(e) => { e.preventDefault(); void connecter(false); }}>
           <label>{t.connexion.jeton}{' '}<input type="password" value={jeton} onChange={(e) => setJeton(e.target.value)} autoComplete="off" spellCheck={false} /></label>
           <details><summary>{t.connexion.monDepotNeAppellePas}</summary><label>{t.connexion.depot}{' '}<input value={depot} placeholder="compte/nom-du-depot" onChange={(e) => setDepot(e.target.value)} /></label></details>
-          <button type="submit" className={etat.gh ? 'bouton' : 'bouton fort'} disabled={!jeton.trim() || occupe}>{t.connexion.seConnecter}</button>
+          <button type="submit" className="bouton fort" disabled={!jeton.trim() || occupe}>{t.connexion.seConnecter}</button>
         </form>
         <p className="aide">{pont.telephone ? t.connexion.jetonResteTelephoneChiffre : t.connexion.jetonResteDansGestionnaireIdentification}</p>
       </section>
+      {etat.gh && <section>
+        <h2>{t.connexion.reprendreSessionPc}</h2>
+        <p>{t.connexion.githubCliDejaConnectePc}</p>
+        <button type="button" className="bouton" disabled={occupe} onClick={() => void connecter(true)}>{occupe ? t.connexion.connexion : t.connexion.continuerAvecSession}</button>
+      </section>}
       {erreur && <p className="erreur" role="alert">{erreur}</p>}
     </div></main>
   );

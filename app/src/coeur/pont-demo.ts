@@ -4,7 +4,7 @@ import { Souci, type Avancement, type Connexion, type Pont } from './pont.ts';
 
 /**
  * Le même contrat que Rust, dans un simple navigateur, sur une copie en mémoire du dossier local.
- * ?scenario= vide | nouveau | horsligne | jeton | limite | cinqcents
+ * ?scenario= vide | nouveau | horsligne | jeton | limite | cinqcents | large | expire | maj | maj-refusee | maj-autorisation
  */
 export async function creerPontDemo(): Promise<Pont & { faux: FauxGithub; journal: string[] }> {
   const scenario = new URLSearchParams(location.search).get('scenario') ?? '';
@@ -94,6 +94,10 @@ export async function creerPontDemo(): Promise<Pont & { faux: FauxGithub; journa
     async brouillonSupprimer(id) { brouillons.delete(id); sauver(); },
     async cacheTaille() { return 12_345_678; },
     async cacheVider() { journal.push('cache vidé'); },
+    async acces() { return scenario === 'large' ? { droits: 'gist, repo, workflow', expire: null } : { droits: null, expire: scenario === 'expire' ? new Date(Date.now() + 5 * 86_400_000).toISOString().replace('T', ' ').replace(/\..*/, ' UTC') : null }; },
+    async majChercher() { journal.push('maj chercher'); return scenario.startsWith('maj') ? { version: '99.0.0', notes: '### Nouveautés\n\n- Une **première** chose' } : null; },
+    async majTelecharger() { journal.push('maj telecharger'); await secousse('maj', 4e6); if (scenario === 'maj-refusee') throw { genre: 'corrompu', code: 'majRefusee' }; },
+    async majInstaller() { journal.push('maj installer'); if (scenario === 'maj-autorisation' && journal.filter((x) => x === 'maj installer').length === 1) throw { genre: 'autorisation', code: 'majAutorisation' }; await new Promise(() => {}); },
     telephone: new URLSearchParams(location.search).has('telephone'),
     urlImage(sha, nom) {
       if (!images.has(sha)) { const b = faux.blobs.get(sha); if (!b) throw new Souci('introuvable', nom); images.set(sha, URL.createObjectURL(new Blob([b as BlobPart], { type: `image/${nom.split('.').pop() === 'jpg' ? 'jpeg' : nom.split('.').pop()}` }))); }

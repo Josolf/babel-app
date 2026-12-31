@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Pour installer une nouvelle version de Babel, après un clic : Android demande encore son accord. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application android:label="Babel" android:icon="@mipmap/icone" android:theme="@style/Babel" android:allowBackup="false" android:dataExtractionRules="@xml/sauvegarde"
         android:usesCleartextTraffic="false" android:supportsRtl="false">
         <activity android:name=".Principale" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
@@ -10,5 +12,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <receiver android:name=".SuiteMaj" android:exported="false" />
     </application>
 </manifest>

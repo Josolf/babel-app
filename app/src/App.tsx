@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import icone from './images/icone.png';
 import { amorcer, examiner, type EtatDepot } from './coeur/amorce.ts';
 import { jour } from './coeur/format.ts';
+import { expireBientot } from './coeur/acces.ts';
+import { noter } from './coeur/journal.ts';
+import { useMaj } from './coeur/maj.ts';
 import { souci, type Connexion as EtatConnexion, type Pont } from './coeur/pont.ts';
 import { Fournisseur, useBabel } from './contexte.tsx';
 import { MaTour } from './pieces/Tour.tsx';
@@ -28,9 +31,10 @@ export function App({ pont }: { pont: Pont }) {
 }
 
 function Cadre() {
-  const { etat, erreur, chargement, rafraichir, connexion, pont, reconnecter } = useBabel();
+  const { etat, erreur, chargement, rafraichir, connexion, pont, reconnecter, acces } = useBabel(), { nouvelle } = useMaj();
   const route = useRoute();
   useHautDePage(route);
+  useEffect(() => { noter('page', route.page || 'accueil'); }, [route.page]);
   const champ = useRef<HTMLInputElement>(null);
   const q = route.page === 'recherche' ? route.q.get('q') ?? '' : '';
   const [saisie, setSaisie] = useState(q);
@@ -55,10 +59,11 @@ function Cadre() {
       <a className="marque" href="#/"><img src={icone} alt="" />{t.app.babel}</a>
       <div className="chercher"><Search aria-hidden="true" /><input ref={champ} type="search" value={saisie} placeholder={t.app.chercherFicheSujet} aria-label={t.app.chercher} onChange={(e) => chercher(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') (document.querySelector('.cartes a') as HTMLElement | null)?.click(); if (e.key === 'ArrowDown') { e.preventDefault(); (document.querySelector('.cartes a') as HTMLElement | null)?.focus(); } if (e.key === 'Escape') chercher(''); }} /></div>
-      <nav><a className="bouton" href="#/nouveau"><Plus aria-hidden="true" />{t.app.ajouter}</a><a href="#/reglages"><Settings aria-hidden="true" /><span>{t.app.reglages}</span></a></nav>
+      <nav><a className="bouton" href="#/nouveau"><Plus aria-hidden="true" />{t.app.ajouter}</a><a href="#/reglages"><Settings aria-hidden="true" /><span>{t.app.reglages}</span>{nouvelle && <span className="point" role="img" aria-label={t.maj.disponible(nouvelle.version)} title={t.maj.disponible(nouvelle.version)} />}</a></nav>
     </header>
     {etat?.horsLigne && <p className="bandeau" role="status">{t.app.horsLigneVersionLue(jour(etat.date * 1000))}{' '}<button type="button" className="texte" disabled={chargement} onClick={() => void rafraichir()}>{t.app.reessayer}</button></p>}
     {erreur && etat && <p className="bandeau erreur" role="alert">{erreur.message} {erreur.genre === 'jeton' ? <button type="button" className="texte" onClick={() => void pont.deconnecter().then(reconnecter)}>{t.app.seReconnecter}</button> : <button type="button" className="texte" disabled={chargement} onClick={() => void rafraichir()}>{t.app.reessayer}</button>}</p>}
+    {expireBientot(acces, Date.now()) && !erreur && <p className="bandeau" role="status">{t.acces.finBientot(jour(acces!.expire!))} <button type="button" className="texte" onClick={() => void pont.ouvrir('https://github.com/settings/personal-access-tokens')}>{t.acces.renouveler}</button></p>}
     {!route.page && !!etat?.illisibles.length && <div className="bandeau" role="status">{t.app.pagesEnErreur(etat.illisibles.length)}
       <ul>{etat.illisibles.map((x) => <li key={x.chemin}><button type="button" className="texte" onClick={() => void pont.ouvrir(`https://github.com/${connexion.depot}/blob/main/${x.chemin}`)}>{x.chemin}</button> : {x.message}</li>)}</ul></div>}
     {page ?? (erreur ? <Bloque /> : <main className="vide"><p role="status">{t.app.ouvertureDe(connexion.depot)}</p></main>)}

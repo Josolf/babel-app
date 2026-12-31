@@ -11,6 +11,7 @@ import { useBabel } from '../contexte.tsx';
 import { salleDe } from '../../../noyau/salles.ts';
 import { ChoixSalle, Entree } from '../pieces/Decor.tsx';
 import { aujourdhui, jour, octets } from '../coeur/format.ts';
+import { suivreSaisie } from '../coeur/brouillons.ts';
 import { nomSuivant, reduire } from '../coeur/images.ts';
 import { Conflit, controler, enregistrer, Refus, type Fiche, type Joint } from '../coeur/operations.ts';
 import { demander, souci, Souci, type Choisi, type Paquet } from '../coeur/pont.ts';
@@ -99,19 +100,27 @@ function Formulaire({ depart, modifier }: { depart: Brouillon; modifier: boolean
   const [filtre, setFiltre] = useState('');
   const [etiquettes, setEtiquettes] = useState(depart.fiche.entete.etiquettes.join(', '));
   const zone = useRef<HTMLTextAreaElement>(null), choix = useRef<HTMLInputElement>(null), choixDansTexte = useRef<HTMLInputElement>(null);
-  const touche = useRef(false), fini = useRef(false);
+  const touche = useRef(false), fini = useRef(false), garder = useRef<(() => Promise<void>) | null>(null);
   const f = b.fiche, h = f.entete, s = h.source, catalogue = etat!.catalogue;
 
   const majB = useCallback((g: (x: Brouillon) => Brouillon) => { touche.current = true; setB(g); }, []);
   const maj = useCallback((x: Partial<Fiche>) => majB((y) => ({ ...y, fiche: { ...y.fiche, ...x } })), [majB]);
   const majEntete = useCallback((x: Partial<Entete>) => majB((y) => { const e = { ...y.fiche.entete, ...x }; return { ...y, fiche: { ...y.fiche, entete: e, id: y.idFixe ? y.fiche.id : identifiant(e.titre) } }; }), [majB]);
 
-  // Brouillon enregistré tout seul, un instant après la dernière frappe.
+  // Brouillon enregistré tout seul, un instant après la dernière frappe, et tout de suite si on quitte la page ou l'app.
   useEffect(() => {
     if (!touche.current) return;
-    const minuterie = setTimeout(() => { if (!fini.current) void pont.brouillonEcrire(b.cle, { ...b, date: Date.now() }).catch((x) => setErreur(t.edition.brouillonPasPuEtreEnregistre(souci(x).message))); }, 700);
+    garder.current = async () => {
+      garder.current = null; clearTimeout(minuterie);
+      if (!fini.current) await pont.brouillonEcrire(b.cle, { ...b, date: Date.now() }).catch((x) => setErreur(t.edition.brouillonPasPuEtreEnregistre(souci(x).message)));
+    };
+    const minuterie = setTimeout(() => void garder.current?.(), 700);
     return () => clearTimeout(minuterie);
   }, [b, pont]);
+  useEffect(() => {
+    const retirer = suivreSaisie(async () => { await garder.current?.(); });
+    return () => { retirer(); void garder.current?.(); };
+  }, []);
 
   const doublon = useMemo(() => catalogue.entrees.find((e) => e.id !== (modifier ? f.id : '') && (
     (s.type === 'github' && e.source.type === 'github' && s.depot.toLowerCase() === e.source.depot.toLowerCase()) || (s.type === 'winget' && e.source.type === 'winget' && s.id.toLowerCase() === e.source.id.toLowerCase()))), [catalogue, s, modifier, f.id]);

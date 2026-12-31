@@ -81,9 +81,16 @@ class Cache(private val dossier: File, private val plafond: Long) {
 class Github(private val cache: Cache) {
     @Volatile var jeton: String? = null
     @Volatile var depot = "vous/babel"
+    /** Ce que GitHub dit du jeton dans ses réponses : ses droits, s'il ouvre tout le compte, et sa date de fin. */
+    @Volatile var droits: String? = null
+    @Volatile var expire: String? = null
+    private fun noterAcces(c: HttpURLConnection) {
+        c.getHeaderField("x-oauth-scopes")?.let { droits = it }
+        c.getHeaderField("github-authentication-token-expiration")?.let { expire = it }
+    }
 
     /** Suit les redirections à la main : le jeton ne part que vers api.github.com. */
-    private fun demander(adresse: String, accepte: String, etag: String? = null): HttpURLConnection {
+    fun demander(adresse: String, accepte: String, etag: String? = null, avecJeton: Boolean = true): HttpURLConnection {
         var url = URL(adresse)
         repeat(6) {
             if (url.protocol != "https" && !BuildConfig.ESSAI) throw Erreur("interdit", "demandeRefusee")
@@ -91,12 +98,13 @@ class Github(private val cache: Cache) {
             c.instanceFollowRedirects = false
             c.connectTimeout = 10_000; c.readTimeout = 30_000
             c.setRequestProperty("User-Agent", "babel-app"); c.setRequestProperty("Accept", accepte)
-            if (url.authority == URL(API).authority) {
+            if (avecJeton && url.authority == URL(API).authority) {
                 c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
                 jeton?.let { j -> c.setRequestProperty("Authorization", "Bearer $j") }
                 etag?.let { e -> c.setRequestProperty("If-None-Match", e) }
             }
             val s = c.responseCode
+            if (avecJeton && url.authority == URL(API).authority) noterAcces(c)
             if (s !in listOf(301, 302, 303, 307, 308)) return c
             url = URL(url, c.getHeaderField("Location") ?: throw Erreur("autre", "redirection"))
             c.disconnect()

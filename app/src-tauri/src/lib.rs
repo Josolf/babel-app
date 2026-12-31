@@ -2,6 +2,7 @@ mod cache;
 mod erreur;
 mod github;
 mod jeton;
+mod maj;
 mod regles;
 mod systeme;
 mod transferts;
@@ -9,7 +10,7 @@ mod transferts;
 use base64::Engine;
 use cache::Cache;
 use erreur::{Erreur, Res};
-use github::{erreur_statut, Github, Reponse};
+use github::{erreur_statut, Acces, Github, Reponse};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
@@ -58,7 +59,7 @@ impl Etat {
     fn fin(&self, id: &str) { self.en_cours.lock().unwrap().remove(id); }
 }
 
-fn suivi(app: &AppHandle, id: &str) -> Suivi {
+pub(crate) fn suivi(app: &AppHandle, id: &str) -> Suivi {
     let (app, id, dernier) = (app.clone(), id.to_string(), Mutex::new(std::time::Instant::now() - std::time::Duration::from_secs(1)));
     Arc::new(move |recu, total| {
         let mut d = dernier.lock().unwrap();
@@ -97,6 +98,8 @@ async fn connecter(e: State<'_, Etat>, jeton: Option<String>, depot: Option<Stri
     let essai = async {
         let lire = |c: String| e.gh.requete(reqwest::Method::GET, &format!("{}/{c}", e.gh.api), "application/vnd.github+json").send();
         let r = lire("user".into()).await?;
+        *e.gh.acces.write().unwrap() = Acces::default();
+        e.gh.noter_acces(r.headers());
         if r.status().as_u16() != 200 { return Err(erreur_statut(r.status().as_u16())); }
         let compte = r.json::<Value>().await?["login"].as_str().unwrap_or_default().to_string();
         let depot = depot.unwrap_or_else(|| format!("{compte}/babel"));
@@ -137,6 +140,7 @@ async fn creer_depot(e: State<'_, Etat>, nom: String, public: bool, description:
 fn deconnecter(e: State<'_, Etat>) -> Res<()> {
     jeton::oublier()?;
     *e.gh.jeton.write().unwrap() = None;
+    *e.gh.acces.write().unwrap() = Acces::default();
     e.reglages.lock().unwrap().origine = None;
     e.cache.vider()?;
     e.sauver_reglages()
@@ -291,6 +295,10 @@ fn brouillons(e: State<'_, Etat>) -> Vec<Value> {
     d.flatten().filter(|f| f.path().extension().is_some_and(|x| x == "json")).filter_map(|f| serde_json::from_slice(&std::fs::read(f.path()).ok()?).ok()).collect()
 }
 
+/// Ce que GitHub dit du jeton : ses droits et sa date de fin.
+#[tauri::command]
+fn acces(e: State<'_, Etat>) -> Acces { e.gh.acces.read().unwrap().clone() }
+
 #[tauri::command]
 fn cache_taille(e: State<'_, Etat>) -> u64 { e.cache.taille() }
 
@@ -309,6 +317,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             // BABEL_DONNEES : un dossier à part, pour les essais.
             let essai = std::env::var_os("BABEL_DONNEES").map(PathBuf::from);
@@ -316,6 +325,7 @@ pub fn run() {
             let cache = match &essai { Some(d) => d.join("cache"), None => app.path().app_cache_dir()?.join("cache") };
             let reglages = std::fs::read(donnees.join("reglages.json")).ok().and_then(|v| serde_json::from_slice::<Reglages>(&v).ok())
                 .filter(|r| regles::depot_valide(&r.depot)).unwrap_or(Reglages { depot: DEPOT.into(), origine: None });
+            app.manage(maj::Prete::default());
             app.manage(Etat {
                 gh: Github::new(reglages.depot.clone(), "https://api.github.com", "https://uploads.github.com"),
                 cache: Cache::new(cache, cache::PLAFOND),
@@ -341,7 +351,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             connexion, connecter, creer_depot, deconnecter, pdf, api, texte, telecharger, annuler, montrer, ouvrir, choisir_fichiers, lire_choisi, envoyer, copier, exporter,
-            winget_installes, winget_installer, brouillon_ecrire, brouillon_supprimer, brouillons, cache_taille, cache_vider
+            winget_installes, winget_installer, brouillon_ecrire, brouillon_supprimer, brouillons, cache_taille, cache_vider, acces, maj::maj_chercher, maj::maj_telecharger, maj::maj_installer
         ])
         .run(tauri::generate_context!())
         .expect("Babel n'a pas pu démarrer");

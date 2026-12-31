@@ -1,6 +1,8 @@
 import { t } from '../../noyau/textes.ts';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Entree } from '../../noyau/types.ts';
+import { demanderAcces, type Acces } from './coeur/acces.ts';
+import { verifierMaj } from './coeur/maj.ts';
 import { charger, type Instantane } from './coeur/depot.ts';
 import { souci, type Avancement, type Connexion, type Pont, type Souci } from './coeur/pont.ts';
 
@@ -12,6 +14,8 @@ interface Contexte {
   etat: Instantane | null;
   erreur: Souci | null;
   chargement: boolean;
+  /** Les droits et la fin du jeton, une fois que GitHub a répondu. */
+  acces: Acces | null;
   rafraichir: () => Promise<void>;
   appliquer: (i: Instantane | null) => void;
   avis: (texte: string, genre?: Avis['genre'], action?: Avis['action']) => void;
@@ -35,6 +39,7 @@ export function Fournisseur({ pont, connexion, reconnecter, children }: { pont: 
   const [etat, setEtat] = useState<Instantane | null>(null);
   const [erreur, setErreur] = useState<Souci | null>(null);
   const [chargement, setChargement] = useState(false);
+  const [acces, setAcces] = useState<Acces | null>(null);
   const [listeAvis, setAvis] = useState<Avis[]>([]);
   const [avancements, setAvancements] = useState<Record<string, Avancement>>({});
   const n = useRef(0), vuLe = useRef(Date.now());
@@ -51,6 +56,8 @@ export function Fournisseur({ pont, connexion, reconnecter, children }: { pont: 
     try { setEtat(await charger(pont, connexion.depot)); setErreur(null); }
     catch (e) { setErreur(souci(e)); }
     finally { setChargement(false); }
+    void demanderAcces(pont).then(setAcces, () => {});
+    verifierMaj(pont);
   }, [pont, connexion.depot]);
 
   useEffect(() => {
@@ -83,8 +90,8 @@ export function Fournisseur({ pont, connexion, reconnecter, children }: { pont: 
     } finally { setAvancements(({ [id]: _, ...reste }) => reste); }
   }, [avis, pont]);
 
-  const valeur = useMemo(() => ({ pont, connexion, reconnecter, etat, erreur, chargement, rafraichir, appliquer: (i: Instantane | null) => { if (i) { vuLe.current = Date.now(); setEtat(i); setErreur(null); } }, avis, avancements, transferer }),
-    [pont, connexion, reconnecter, etat, erreur, chargement, rafraichir, avis, avancements, transferer]);
+  const valeur = useMemo(() => ({ pont, connexion, reconnecter, etat, erreur, chargement, acces, rafraichir, appliquer: (i: Instantane | null) => { if (i) { vuLe.current = Date.now(); setEtat(i); setErreur(null); } }, avis, avancements, transferer }),
+    [pont, connexion, reconnecter, etat, erreur, chargement, acces, rafraichir, avis, avancements, transferer]);
   return (
     <C.Provider value={valeur}>
       {children}

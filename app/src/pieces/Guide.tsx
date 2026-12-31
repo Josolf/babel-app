@@ -32,7 +32,7 @@ export const Guide = memo(function Guide({ texte, image, lien, ouvrirImage, adre
             const s = typeof src === 'string' ? src : '', url = s ? image(s) : null;
             if (!url) return alt ? <span className="image-absente">{alt}</span> : null;
             const i = <img src={url} alt={alt ?? ''} loading={lien ? 'lazy' : undefined} {...(width ? { width } : {})} />;
-            return ouvrirImage ? <button type="button" className="image-guide" onClick={() => ouvrirImage(s)} aria-label={`Agrandir : ${alt || 'image'}`}>{i}</button> : i;
+            return ouvrirImage ? <button type="button" className="image-guide" onClick={() => ouvrirImage(s)} aria-label={t.guide.agrandir(alt)}>{i}</button> : i;
           },
           a: ({ href, children }) => {
             const h = href ?? '';
