@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { t } from '../../../noyau/textes.ts';
 import { archiveChiffree } from '../coeur/archive.ts';
+import { examiner } from '../coeur/amorce.ts';
 import { ancienDepot, recopier, type Avance, type Bilan } from '../coeur/conversion.ts';
 import { souci } from '../coeur/pont.ts';
 import { useBabel } from '../contexte.tsx';
@@ -24,7 +25,11 @@ function NouveauDepot() {
     <p>{t.conversion.rienNeChange(connexion.depot)}</p>
     {pont.telephone ? <p>{t.conversion.surPc}</p> : <>
       <label>{t.conversion.nomDepot}{' '}<input value={nom} disabled={occupe || aLaMain} onChange={(e) => setNom(e.target.value.replace(/[^\w.-]/g, '-'))} /></label>
-      {!aLaMain ? <button type="button" className="bouton fort" disabled={occupe || !nom || nom === actuel} onClick={() => void essayer(async () => passer(await pont.creerDepot(nom, false)))}>{occupe ? t.conversion.creation : t.conversion.creer}</button> : <>
+      {!aLaMain ? <button type="button" className="bouton fort" disabled={occupe || !nom || nom === actuel} onClick={() => void essayer(async () => passer(await pont.creerDepot(nom, false).catch(async (x) => {
+        // Déjà créé par un essai précédent, et encore vide : autant s'en servir.
+        if (souci(x).genre === 'existe' && await examiner(pont, `${compte}/${nom}`) === 'vide') return `${compte}/${nom}`;
+        throw x;
+      })))}>{occupe ? t.conversion.creation : t.conversion.creer}</button> : <>
         <p>{t.conversion.jetonLimite}</p>
         <ol className="puces">
           <li><Riche de={t.conversion.creerDepot(nom)} avec={[(x) => <button type="button" className="texte" onClick={() => void pont.ouvrir(`https://github.com/new?name=${nom}&visibility=private`)}>{x}</button>]} /></li>

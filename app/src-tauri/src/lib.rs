@@ -365,10 +365,14 @@ fn cache_taille(e: State<'_, Etat>) -> u64 { e.cache.taille() }
 fn cache_vider(e: State<'_, Etat>) -> Res<()> { Ok(e.cache.vider()?) }
 
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+    let mut app = tauri::Builder::default();
+    // Une seule fenêtre, sauf pour les essais : ils font se parler deux appareils sur le même PC.
+    if std::env::var_os("BABEL_DONNEES").is_none() {
+        app = app.plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(f) = app.get_webview_window("main") { let _ = f.unminimize(); let _ = f.set_focus(); }
-        }))
+        }));
+    }
+    app
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())

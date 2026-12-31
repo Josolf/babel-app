@@ -174,7 +174,7 @@ try {
   await essai('modifiée ailleurs entre-temps : rien n’est écrasé', async () => {
     await aller('modifier/mots-du-telephone'); await p.getByLabel('Texte du guide').fill('- ma version\n'); await faux.ailleurs({ 'listes/mots-du-telephone/README.md': faux.lire('listes/mots-du-telephone/README.md').replace('- un', '- version du PC') });
     await appuyer(p.getByRole('button', { name: 'Publier les modifications' })); await p.locator('.conflit').waitFor(); if (!faux.lire('listes/mots-du-telephone/README.md').includes('version du PC')) throw new Error('écrasée');
-    await appuyer(p.getByRole('button', { name: 'Garder celle de GitHub' })); await p.locator('.guide', { hasText: 'version du PC' }).waitFor();
+    await appuyer(p.getByRole('button', { name: 'Garder l’autre' })); await p.locator('.guide', { hasText: 'version du PC' }).waitFor();
   });
   await essai('jeton en lecture seule : message clair, brouillon gardé', async () => {
     lectureSeule = true; await aller('modifier/mots-du-telephone'); await p.getByLabel('Texte du guide').fill('- refusé\n'); await appuyer(p.getByRole('button', { name: 'Publier les modifications' }));

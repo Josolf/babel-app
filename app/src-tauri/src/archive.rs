@@ -23,7 +23,7 @@ impl From<Erreur> for m::Erreur {
 
 /// Une entrée du Gestionnaire d'identification par archive : ouvrir l'une n'ouvre pas les autres.
 struct Gestionnaire;
-fn entree(nom: &str) -> m::Res<keyring::Entry> { keyring::Entry::new("Babel", nom).map_err(|e| m::Erreur::autre("gestionnaire").de(e)) }
+fn entree(nom: &str) -> m::Res<keyring::Entry> { keyring::Entry::new(&crate::jeton::service(), nom).map_err(|e| m::Erreur::autre("gestionnaire").de(e)) }
 impl Coffre for Gestionnaire {
     fn lire(&self, nom: &str) -> Option<String> { String::from_utf8(entree(nom).ok()?.get_secret().ok()?).ok() }
     fn ecrire(&self, nom: &str, valeur: &str) -> m::Res<()> { entree(nom)?.set_secret(valeur.as_bytes()).map_err(|e| m::Erreur::autre("gestionnaire").de(e)) }

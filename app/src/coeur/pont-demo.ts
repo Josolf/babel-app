@@ -78,7 +78,7 @@ export async function creerPontDemo(): Promise<Demo> {
       const r = await faux.api(m, c, corps);
       return scenario === 'horsligne' ? { ...r, hors_ligne: true, date: Math.floor(Date.now() / 1000) - 86_400 } : r;
     },
-    texte: (sha, depot) => (depot?.endsWith('-partage') ? publique : faux).texte(sha),
+    texte: async (sha, d = depot) => { if (d.endsWith('-partage')) return publique.texte(sha); if (d !== faux.depot && !d.startsWith('exemple/') && d !== 'camille/veilleuse' && d !== 'alice/ailleurs') throw { genre: 'introuvable', code: 'introuvable' }; return faux.texte(sha); },
     async connexion(): Promise<Connexion> { return { depot, partage: 'camille/babel-partage', connecte, origine: connecte ? 'jeton' : null, gh: scenario !== 'nouveau' && !this.telephone }; },
     async connecter(jeton, depot) {
       await pause(150);

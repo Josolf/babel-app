@@ -18,19 +18,19 @@ function lireArbre(corps: any): Arbre {
 }
 
 /** Le catalogue, complété par ce qui a été ajouté ou modifié directement sur GitHub. */
-async function lireCatalogue(pont: PontApi, arbre: Arbre): Promise<{ catalogue: Catalogue; illisibles: Illisible[] }> {
+async function lireCatalogue(pont: PontApi, depot: string, arbre: Arbre): Promise<{ catalogue: Catalogue; illisibles: Illisible[] }> {
   const n = arbre.get('catalogue.json');
   if (!n) throw new Souci('introuvable', t.depot.depotPasArchiveBabelCatalogue);
-  const c = JSON.parse(await pont.texte(n.sha)) as Catalogue;
+  const c = JSON.parse(await pont.texte(n.sha, depot)) as Catalogue;
   if (c.version !== 1) throw new Souci('autre', t.depot.archiveEteEcriteParVersion);
-  return rattraper(c, arbre, (chemin) => pont.texte(arbre.get(chemin)!.sha).catch(() => null));
+  return rattraper(c, arbre, (chemin) => pont.texte(arbre.get(chemin)!.sha, depot).catch(() => null));
 }
 
 /** Une seule demande suffit, plus le catalogue s'il a changé. */
 export async function charger(pont: PontApi, depot: string, cacheDabord = false): Promise<Instantane> {
   const r = await demander(pont, 'GET', `repos/${depot}/git/trees/main?recursive=1`, undefined, cacheDabord);
   const arbre = lireArbre(r.corps);
-  return { arbre, ...await lireCatalogue(pont, arbre), horsLigne: r.hors_ligne, date: r.date };
+  return { arbre, ...await lireCatalogue(pont, depot, arbre), horsLigne: r.hors_ligne, date: r.date };
 }
 
 /** L'empreinte que git donne à un texte : évite d'envoyer ce qui n'a pas changé. */
@@ -79,6 +79,6 @@ export async function publier<T>(pont: PontApi, depot: string, message: string, 
     }
     const r = await demander(pont, 'GET', `${base}/trees/${nouvel}?recursive=1`);
     const neuf = lireArbre(r.corps);
-    return { resultat, instantane: neuf.has('catalogue.json') ? { arbre: neuf, ...await lireCatalogue(pont, neuf), horsLigne: false, date: r.date } : null };
+    return { resultat, instantane: neuf.has('catalogue.json') ? { arbre: neuf, ...await lireCatalogue(pont, depot, neuf), horsLigne: false, date: r.date } : null };
   }
 }

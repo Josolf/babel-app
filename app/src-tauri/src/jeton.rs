@@ -1,11 +1,12 @@
 //! Le jeton GitHub : rangé dans le Gestionnaire d'identification de Windows, jamais rendu à l'interface.
 use crate::erreur::{Erreur, Res};
 
-const SERVICE: &str = "Babel";
+/// Un essai, dans son dossier à part, a aussi son coin à lui : il ne lit ni n'efface jamais les clés de la vraie app.
+pub fn service() -> String { std::env::var_os("BABEL_DONNEES").map_or("Babel".into(), |d| format!("Babel, essai {}", std::path::Path::new(&d).file_name().unwrap_or_default().to_string_lossy())) }
 const COMPTE: &str = "github";
 
 fn entree() -> Res<keyring::Entry> {
-    keyring::Entry::new(SERVICE, COMPTE).map_err(|e| Erreur::autre("gestionnaire").de(e))
+    keyring::Entry::new(&service(), COMPTE).map_err(|e| Erreur::autre("gestionnaire").de(e))
 }
 
 pub fn lire() -> Option<String> {
