@@ -28,7 +28,7 @@ pub fn nom_valide(s: &str) -> bool {
 
 /// Le type d'une image servie à la page. Jamais une page ni un script.
 fn type_servi(ext: &str) -> Option<&'static str> {
-    Some(match ext { "webp" => "image/webp", "png" => "image/png", "jpg" | "jpeg" => "image/jpeg", "gif" => "image/gif", "svg" => "image/svg+xml", "stl" | "3mf" => "application/octet-stream", _ => return None })
+    Some(match ext { "webp" => "image/webp", "avif" => "image/avif", "png" => "image/png", "jpg" | "jpeg" => "image/jpeg", "gif" => "image/gif", "svg" => "image/svg+xml", "stl" | "3mf" => "application/octet-stream", _ => return None })
 }
 
 /// L'adresse d'une image : « <empreinte>.<extension> », précédée de « <proprietaire>/<depot>/ » pour un autre dépôt.

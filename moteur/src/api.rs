@@ -193,6 +193,7 @@ impl Moteur {
                 let x = self.demande.lock().unwrap().clone().ok_or_else(|| Erreur::new("annule", "codeExpire"))?;
                 match x.finir(self.lieu(), self.hote.clone())? { Some(a) => { self.adopter(a)?; *self.demande.lock().unwrap() = None; json!(true) } None => json!(false) }
             }
+            "photo" => json!(crate::lieu::github::base64(&crate::photo::avif(&debase64(mot(d, "rvb")?)?, d["largeur"].as_u64().unwrap_or(0) as usize)?)?),
             // Une photo en niveaux de gris, un octet par point.
             "qr.lire" => json!(lire_carre(&debase64(mot(d, "gris")?)?, d["largeur"].as_u64().unwrap_or(0) as usize)?),
 

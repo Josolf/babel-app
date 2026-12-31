@@ -143,7 +143,7 @@ class Principale : Activity() {
         if (u.host != HOTE || u.scheme != "https") return absent
         val c = u.path.orEmpty().trimStart('/').ifEmpty { "index.html" }
         val mime = when (c.substringAfterLast('.').lowercase()) {
-            "html" -> "text/html"; "js" -> "text/javascript"; "css" -> "text/css"; "woff2" -> "font/woff2"; "woff" -> "font/woff"; "webp" -> "image/webp"; "png" -> "image/png"
+            "html" -> "text/html"; "js" -> "text/javascript"; "css" -> "text/css"; "woff2" -> "font/woff2"; "woff" -> "font/woff"; "webp" -> "image/webp"; "avif" -> "image/avif"; "png" -> "image/png"
             "jpg", "jpeg" -> "image/jpeg"; "gif" -> "image/gif"; "svg" -> "image/svg+xml"; "stl", "3mf" -> "application/octet-stream"; else -> return absent
         }
         return try {

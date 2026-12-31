@@ -9,7 +9,7 @@ import { publier, type Changements, type Instantane } from './depot.ts';
 import { decouper } from '../../../noyau/fiche.ts';
 import type { Entete } from '../../../noyau/types.ts';
 import { cheminDans, imagesDuReadme, type Readme } from './distant.ts';
-import { versBase64 } from './images.ts';
+import { compatible, versBase64 } from './images.ts';
 import { demander, Souci, type Origine, type Pont, type PontApi } from './pont.ts';
 import { dernierRelease, garantirRelease, releaseParNom, type Release } from './releases.ts';
 
@@ -80,9 +80,10 @@ async function preparerDepot(pont: Pont, partage: string): Promise<void> {
 export async function partager(pont: Pont, partage: string, e: Entree, d: { guide: string; readme: Readme | null; image: (nom: string) => string | null; fichiers: FichierAPartager[] }, etape: (s: string) => void): Promise<string> {
   etape(t.publication.preparationDepotPublic);
   await preparerDepot(pont, partage);
-  const octets = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Souci('hors_ligne', t.publication.imagePasPuEtreLue); return versBase64(new Uint8Array(await r.arrayBuffer())); };
+  const brut = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Souci('hors_ligne', t.publication.imagePasPuEtreLue); return new Uint8Array(await r.arrayBuffer()); }, octets = async (url: string) => versBase64(await brut(url));
   const images = new Map<string, string>();
-  for (const i of e.images) { const u = d.image(i.nom); if (u) images.set(`images/${i.nom}`, await octets(u)); }
+  let texte = d.guide;
+  for (const i of e.images) { const u = d.image(i.nom); if (!u) continue; const [nom, o] = await compatible(i.nom, await brut(u)); images.set(`images/${nom}`, versBase64(o)); if (nom !== i.nom) texte = texte.split(`(images/${i.nom})`).join(`(images/${nom})`); }
   let suite = '';
   if (d.readme) {
     const noms = new Map<string, string>();
@@ -114,9 +115,9 @@ export async function partager(pont: Pont, partage: string, e: Entree, d: { guid
     ...(s.type === 'lien' ? [t.publication.siteOfficiel(s.url)] : []),
     ...(depotDe(s) && (s.type !== 'github' || !d.readme) ? [t.publication.projetSurGithub(depotDe(s)!)] : []),
   ];
-  const couverture = images.has('images/00-couverture.png') && !d.readme ? '![](images/00-couverture.webp)\n\n' : '';
+  const premiere = [...images.keys()].find((n) => n.startsWith('images/00-')), couverture = premiere && !d.readme && !texte.includes(`(${premiere})`) ? `![](${premiere})\n\n` : '';
   // Les liens vers d'autres fiches mèneraient à un dépôt privé : on ne garde que leur texte.
-  const guide = d.guide.replace(/(^|[^!])\[([^\]]+)\]\((?:\.\.\/)[^)]*\)/g, '$1$2').replace(/<!--[\s\S]*?-->/g, '');
+  const guide = texte.replace(/(^|[^!])\[([^\]]+)\]\((?:\.\.\/)[^)]*\)/g, '$1$2').replace(/<!--[\s\S]*?-->/g, '');
   const page = [`# ${e.titre}`, e.resume, ...(obtenir.length ? [t.publication.telecharger, obtenir.join('\n')] : []), couverture.trim(), guide.trim(), suite.trim(), ...(e.licence ? [t.document.licence(e.licence)] : []), t.publication.tousOutilsPartagesReadmeMd].filter(Boolean).join('\n\n') + '\n';
   await publier(pont, partage, `${t.publication.partage} : ${e.titre}`, async ({ arbre, lire }) => {
     const liste = arbre.has('partage.json') ? JSON.parse(await lire('partage.json')) as Partagee[] : [];

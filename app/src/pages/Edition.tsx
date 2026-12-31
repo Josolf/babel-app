@@ -155,19 +155,19 @@ function Formulaire({ depart, modifier }: { depart: Brouillon; modifier: boolean
     setErreur('');
     for (const x of l) {
       try {
-        const r = await reduire(x);
+        const r = await reduire(x, coffre ? pont : undefined);
         const brut = x instanceof File ? x.name.replace(/\.[^.]+$/, '') : '';
         // Un collage arrive toujours sous le nom « image ».
         const base = /^(image|capture d.écran.*|screenshot.*|clipboard.*|)$/i.test(brut) ? 'capture' : identifiant(brut).slice(0, 40);
         majB((y) => {
-          const nom = nomSuivant(y.fiche.images, base);
+          const nom = nomSuivant(y.fiche.images, base, r.extension);
           const z = zone.current, p = z?.selectionStart ?? y.fiche.guide.length;
           const guide = inserer ? `${y.fiche.guide.slice(0, p).replace(/\s*$/, '')}\n\n![](images/${nom})\n\n${y.fiche.guide.slice(p).replace(/^\s*/, '')}`.replace(/^\n+/, '') : y.fiche.guide;
           return { ...y, relu: false, fiche: { ...y.fiche, guide, images: [...y.fiche.images, { nom, taille: r.taille, base64: r.base64 }] } };
         });
       } catch (e) { setErreur(souci(e).message); }
     }
-  }, [majB]);
+  }, [majB, coffre, pont]);
   const imagesDe = (d: DataTransfer) => [...d.files].filter((x) => x.type.startsWith('image/'));
 
   /** Remplace une partie du texte et remet le curseur au bon endroit. */
@@ -201,7 +201,7 @@ function Formulaire({ depart, modifier }: { depart: Brouillon; modifier: boolean
     let { images, guide } = y.fiche;
     const ancienne = images.find((i) => i.nom.startsWith('00-')), change = (de: string, vers: string) => { images = renommer(images, de, vers); guide = guide.split(`(images/${de})`).join(`(images/${vers})`); };
     const ext = nom.split('.').pop()!;
-    if (ancienne) change(ancienne.nom, nomSuivant(images, 'capture').replace(/webp$/, ancienne.nom.split('.').pop()!));
+    if (ancienne) change(ancienne.nom, nomSuivant(images, 'capture', ancienne.nom.split('.').pop()!));
     change(nom, `00-couverture.${ext}`);
     return { ...y, fiche: { ...y.fiche, images, guide } };
   });

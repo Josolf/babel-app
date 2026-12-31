@@ -21,7 +21,7 @@ const AFFECTATION = /(?:mot[ _-]de[ _-]passe|password|passwd|pwd|secret|api[_-]?
 const REPERE = /^(?:<|\$|%|\{|\[|\(|\*{3}|x{3}|\.{3}|env\b|process\.|os\.|config|self\.|this\.|t\.\w+\.\w+|[A-Za-z_.]+\(|string\b|undefined|null|true|false|exemple|example|changeme|a-remplacer|votre|your)/i;
 
 const PERSO: [RegExp, string][] = [
-  [/\b[A-Za-z0-9._%+-]+@(?!users\.noreply\.github\.com|noreply\.|example\.)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?!png\b|jpe?g\b|webp\b|gif\b|svg\b)[A-Za-z]{2,}\b/, t.secrets.adresseMail],
+  [/\b[A-Za-z0-9._%+-]+@(?!users\.noreply\.github\.com|noreply\.|example\.)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?!png\b|jpe?g\b|avif\b|webp\b|gif\b|svg\b)[A-Za-z]{2,}\b/, t.secrets.adresseMail],
   [/\b(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d{1,3}\.\d{1,3}\b(?!\/)/, t.secrets.adresseIpPrivee],
   [/\b(?:[0-9A-F]{2}[:-]){5}[0-9A-F]{2}\b/i, t.secrets.adresseMac],
   [/[A-Z]:[\\/]+Users[\\/]+(?!<|%|\$|\{|Public\b|Default\b|vous\b|nom\b)[^\\/\s"'<>]+/i, t.secrets.cheminContenantNomCompte],

@@ -57,7 +57,7 @@ fn armure(octets: &[u8]) -> Res<String> {
     w.write_all(octets)?;
     String::from_utf8(w.finish()?).map_err(|_| Erreur::abime())
 }
-fn base64(octets: &[u8]) -> Res<String> { Ok(armure(octets)?.lines().filter(|l| !l.starts_with('-')).collect()) }
+pub fn base64(octets: &[u8]) -> Res<String> { Ok(armure(octets)?.lines().filter(|l| !l.starts_with('-')).collect()) }
 
 fn erreur(r: &Reponse) -> Erreur {
     let detail = || serde_json::from_slice::<Value>(&r.corps).ok().and_then(|v| v["message"].as_str().map(String::from)).unwrap_or_default();

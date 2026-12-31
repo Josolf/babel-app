@@ -16,3 +16,4 @@ app/android/app/build/
 app/android/local.properties
 *.jks
 moteur/target/
+app/android/moteur/target/

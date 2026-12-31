@@ -10,3 +10,4 @@ pub mod cache;
 pub mod etat;
 pub mod lieu;
 pub mod maille;
+pub mod photo;

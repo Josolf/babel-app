@@ -117,7 +117,16 @@ try {
     await q.getByText('Versions précédentes').click(); await q.getByRole('button', { name: 'Voir ce qui a changé' }).click(); await q.locator('.diff ins').first().waitFor(); await q.screenshot({ path: join(captures, 'chiffree-historique.png') });
     await q.getByRole('button', { name: 'Revenir à cette version' }).click(); await q.locator('.fiche-texte .guide', { hasText: 'Première version.' }).waitFor(); return `publier : ${cree} ms`;
   });
+  await essai('photo en AVIF, capture de texte en WebP', async () => {
+    const photo = 'C:/Windows/Web/Wallpaper/Windows/img0.jpg', texte = join(captures, 'chiffree-historique.png'); if (!existsSync(photo)) return 'aucune photo sur ce PC';
+    await pc.aller('nouveau'); await q.getByText('Juste du texte').click(); await q.getByLabel('Nom', { exact: true }).fill('Photos'); await q.getByLabel('Résumé en une phrase').fill('Deux images.');
+    const t = Date.now(); await q.locator('input[type=file][accept^=image]').last().setInputFiles([photo, texte]); await q.locator('.captures li').nth(1).waitFor(); const ms = Date.now() - t;
+    await q.getByLabel(/aucun mot de passe|relu/i).first().check(); await q.getByRole('button', { name: 'Publier la fiche' }).click(); await q.getByRole('heading', { level: 1, name: 'Photos' }).waitFor();
+    const e = (await pc.moteur('charger', { connu: '' })).fiches.find((x) => x.id === 'photos'), l = (await pc.moteur('fiche', { id: 'photos', jeton: e.jeton })).pieces; await q.waitForFunction(() => { const i = document.querySelector('.grande img'); return i && i.naturalWidth > 0; });
+    if (!/avif$/.test(l[0].nom) || !/webp$/.test(l[1].nom)) throw new Error(JSON.stringify(l)); return `${l.map((x) => `${x.nom.split('.').pop()} ${Math.round(x.taille / 1000)} ko`).join(', ')}, ${ms} ms`;
+  });
   await essai('corbeille et retour', async () => {
+    await pc.aller('fiche/zibeline-secrete'); await q.getByText('Première version.').waitFor();
     await q.getByText('Archiver ou supprimer').click(); await q.getByRole('button', { name: 'Mettre à la corbeille' }).click(); await q.locator('.avis', { hasText: 'corbeille' }).waitFor();
     await pc.aller('corbeille'); await q.getByRole('button', { name: 'Remettre Zibeline secrète' }).click(); await q.locator('.avis', { hasText: 'de retour' }).waitFor(); await pc.aller('fiche/zibeline-secrete'); await q.getByText('Première version.').waitFor();
   });

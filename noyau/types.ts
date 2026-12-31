@@ -101,5 +101,5 @@ export interface Probleme {
 export interface Element { chemin: string; taille: number }
 
 export const LIMITE_PETIT_FICHIER = 5 * 1024 * 1024;
-export const EXTENSIONS_IMAGE = /\.(webp|png|jpe?g|gif)$/i;
+export const EXTENSIONS_IMAGE = /\.(avif|webp|png|jpe?g|gif)$/i;
 export const ID_VALIDE = /^[a-z0-9]+(-[a-z0-9]+)*$/;

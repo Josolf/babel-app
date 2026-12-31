@@ -41,7 +41,7 @@ export function archiveClaire(pont: Pont, depot: string): Archive {
     enregistrer: async (f) => garder(await claire.enregistrer(pont, depot, f)),
     changerEtat: async (e, x) => garder(await claire.changerEtat(pont, depot, e, x)),
     image(e, nom) { const n = etat?.arbre.get(`${e.categorie}/${e.id}/images/${nom}`); return n ? pont.urlImage(n.sha, nom) : null; },
-    adresse: (_, j) => (j.base64 ? `data:image/webp;base64,${j.base64}` : pont.urlImage(j.sha!, j.nom)),
+    adresse: (_, j) => (j.base64 ? `data:image/${j.nom.endsWith('.avif') ? 'avif' : 'webp'};base64,${j.base64}` : pont.urlImage(j.sha!, j.nom)),
     origine: (_, j) => ({ type: 'blob', sha: j.sha! }),
   };
 }
@@ -160,7 +160,7 @@ export function archiveChiffree(pont: Pont): Archive & { coffre: Coffre } {
     lire, enregistrer,
     async changerEtat(e, x) { const l = await lire(e), { donnees, guide } = decouper(l.texte); return enregistrer(reprise(l, e, composer({ ...donnees, etat: x } as Partial<Entete>, guide))); },
     image: (e, nom) => (e.jeton ? pont.urlArchive(e.jeton, e.id, `images/${nom}`) : null),
-    adresse: (e, j) => (j.deja ? pont.urlArchive(j.deja.jeton, e.id, j.deja.nom) : `data:image/webp;base64,${j.base64}`),
+    adresse: (e, j) => (j.deja ? pont.urlArchive(j.deja.jeton, e.id, j.deja.nom) : `data:image/${j.nom.endsWith('.avif') ? 'avif' : 'webp'};base64,${j.base64}`),
     origine: (e, j) => ({ type: 'archive', id: e.id, jeton: j.deja!.jeton, nom: j.deja!.nom }),
     coffre: {
       publier, demander, version,

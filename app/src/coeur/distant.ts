@@ -29,7 +29,7 @@ export function cheminDans(r: Pick<Readme, 'depot' | 'dossier'>, adresse: string
   return parts.join('/');
 }
 
-const IMAGE = /\.(webp|png|jpe?g|gif|svg)$/i;
+const IMAGE = /\.(avif|webp|png|jpe?g|gif|svg)$/i;
 
 /** Les images du README, dans l'ordre, sans les badges ni celles d'autres sites. */
 export function imagesDuReadme(r: Readme): { chemin: string; sha: string; legende: string }[] {
