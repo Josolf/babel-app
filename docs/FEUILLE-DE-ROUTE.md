@@ -135,7 +135,7 @@ Tant que l'archive n'est pas chiffrée, rien de sensible n'entre dans Babel.
 
 ## Lot 1 : fondations et premières protections (0.5)
 
-Fait le 31 décembre 2026, sauf P1, qui attend un accord.
+Fait le 31 décembre 2026.
 
 ### 36. Mise à jour depuis l'app
 - [x] Un point discret sur Réglages quand une version existe, avec ses nouveautés et **Mettre à jour**. Jamais d'installation sans clic. La vérification se coupe.
@@ -166,7 +166,7 @@ Demandé le 30 décembre 2026. « PC neuf » occupe un gros bouton en haut de l'
 ### Protections à faire tout de suite
 Constaté le 30 décembre 2026 : dépôt privé, jeton rangé dans le coffre-fort du système, aucun module web vulnérable connu. Restent ces points.
 
-- [ ] **P1. Branche principale protégée** contre l'effacement et la réécriture de l'historique. Aucune règle n'existe aujourd'hui. C'est un réglage du compte : demander l'accord avant. Prévoir comment l'allègement de l'idée 31 la lève un instant.
+- [x] **P1. Branche principale protégée** contre l'effacement et la réécriture de l'historique, sur les deux dépôts, par la règle GitHub « Historique protégé ». Personne n'en est dispensé. L'allègement de l'idée 31 devra la suspendre un instant, avec l'accord de l'utilisateur, puis la remettre.
 - [x] **P2. Jeton au plus juste.** « Reprendre la session de ce PC » emprunte à GitHub CLI un accès plus large que Babel. Recommander un jeton limité, signaler des droits en trop et une expiration 14 jours avant.
 - [x] **P3. Fichiers joints.** Les images sont déjà débarrassées de leur position GPS par la conversion. Vérifier aussi PDF, documents, photos jointes telles quelles et contenu des ZIP : position, auteur, secrets.
 - [x] **P4. Automatismes GitHub.** Fixer les modules utilisés sur une version exacte, séparer l'étape qui peut écrire de celle qui installe des paquets, contrôler les bibliothèques Rust et Android chaque semaine.
