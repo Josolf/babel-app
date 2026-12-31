@@ -1,3 +1,4 @@
+import { t } from '../../../noyau/textes.ts';
 import { useCallback, useEffect, useState } from 'react';
 import { infosCategorie } from '../../../noyau/categories.ts';
 import { vueDeParcours } from '../../../noyau/parcours.ts';
@@ -31,7 +32,7 @@ export function Parcours({ id }: { id: string }) {
     try { setInstalles(await pont.wingetInstalles()); } catch (x) { avis(souci(x).message, 'erreur'); } finally { setRecherche(false); }
   }, [pont, avis]);
   useEffect(() => { if (!pont.telephone) void examiner(); }, [examiner, pont]);
-  if (!p) return <main className="vide"><Vignette salle="procedures" /><h1>Parcours introuvable</h1><a className="bouton" href="#/">Retour à l'accueil</a></main>;
+  if (!p) return <main className="vide"><Vignette salle="procedures" /><h1>{t.parcours.parcoursIntrouvable}</h1><a className="bouton" href="#/">{t.parcours.retourAAccueil}</a></main>;
 
   const parId = new Map(etat!.catalogue.entrees.map((e) => [e.id, e]));
   const present = (f: string) => { const s = parId.get(f)?.source; return s?.type === 'winget' && !!installes?.some((i) => i.id.toLowerCase() === s.id.toLowerCase()); };
@@ -45,12 +46,12 @@ export function Parcours({ id }: { id: string }) {
         <h1>{p.titre}</h1>
         <p>{p.resume}</p>
         {!!p.etiquettes?.length && <p className="etiquettes">{p.etiquettes.map((t) => <a key={t} href={`#/${versRecherche({ etiquette: t })}`}>{t}</a>)}</p>}
-        <div className="progression"><progress value={n} max={toutes.length} aria-label="Progression" /><span>{n} sur {toutes.length} faites</span></div>
+        <div className="progression"><progress value={n} max={toutes.length} aria-label={t.parcours.progression} /><span>{t.parcours.surFaites(n, toutes.length)}</span></div>
         <div className="actions">
-          {!!manquants.length && installes && !confirme && <button type="button" className="bouton fort" onClick={() => setConfirme(true)}>Installer les {manquants.length} logiciels manquants…</button>}
-          {!pont.telephone && <button type="button" className="bouton" disabled={recherche} onClick={() => void examiner()}>{recherche ? 'Recherche des logiciels installés…' : 'Vérifier à nouveau'}</button>}
+          {!!manquants.length && installes && !confirme && <button type="button" className="bouton fort" onClick={() => setConfirme(true)}>{t.parcours.installerLogicielsManquants(manquants.length)}</button>}
+          {!pont.telephone && <button type="button" className="bouton" disabled={recherche} onClick={() => void examiner()}>{recherche ? t.parcours.rechercheLogicielsInstalles : t.parcours.verifierANouveau}</button>}
         </div>
-        {confirme && <div className="confirmer"><p>winget va installer {manquants.map((m) => m.titre).join(', ')}, et accepter leurs conditions d'utilisation.</p><div className="actions"><button type="button" className="bouton fort" onClick={() => { setConfirme(false); void pont.wingetInstaller(manquants.map((m) => m.id)).then(() => avis("L'installation continue dans la fenêtre PowerShell."), (x) => avis(souci(x).message, 'erreur')); }}>Installer</button><button type="button" className="bouton" onClick={() => setConfirme(false)}>Annuler</button></div></div>}
+        {confirme && <div className="confirmer"><p>{t.parcours.wingetVaInstallerAccepterLeurs(manquants.map((m) => m.titre).join(', '))}</p><div className="actions"><button type="button" className="bouton fort" onClick={() => { setConfirme(false); void pont.wingetInstaller(manquants.map((m) => m.id)).then(() => avis(t.parcours.installationContinueDansFenetrePowershell), (x) => avis(souci(x).message, 'erreur')); }}>{t.parcours.installer}</button><button type="button" className="bouton" onClick={() => setConfirme(false)}>{t.parcours.annuler}</button></div></div>}
       </Entree>
       <ol className="etapes">
         {p.etapes.map((e) => (
@@ -59,12 +60,12 @@ export function Parcours({ id }: { id: string }) {
             <ul>{e.fiches.map((f) => { const x = parId.get(f); if (!x) return null; const la = present(f); return (
               <li key={f} className={fait(f) ? 'faite' : ''}>
                 <input type="checkbox" checked={fait(f)} disabled={la} onChange={(v) => cocher([`${p.id}/${f}`], v.target.checked)} aria-label={`${x.titre} : fait`} />
-                <a href={`#/fiche/${f}`}><Couverture e={x} /><span><strong>{x.titre}</strong><span>{la ? 'Déjà installé sur ce PC' : x.resume}</span></span></a>
+                <a href={`#/fiche/${f}`}><Couverture e={x} /><span><strong>{x.titre}</strong><span>{la ? t.parcours.dejaInstallePc : x.resume}</span></span></a>
               </li>); })}</ul>
           </li>
         ))}
       </ol>
-      {toutes.some((f) => coches[`${p.id}/${f}`]) && <button type="button" className="bouton" onClick={() => cocher(toutes.map((f) => `${p.id}/${f}`), false)}>Tout décocher</button>}
+      {toutes.some((f) => coches[`${p.id}/${f}`]) && <button type="button" className="bouton" onClick={() => cocher(toutes.map((f) => `${p.id}/${f}`), false)}>{t.parcours.toutDecocher}</button>}
     </main>
   );
 }

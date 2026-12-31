@@ -1,3 +1,5 @@
+import { Riche } from '../pieces/Riche.tsx';
+import { langue, t } from '../../../noyau/textes.ts';
 import { useEffect, useState } from 'react';
 import { useBabel } from '../contexte.tsx';
 import { Entree } from '../pieces/Decor.tsx';
@@ -29,22 +31,22 @@ export function Reglages() {
   const essayer = async (f: () => Promise<void>) => { try { await f(); } catch (x) { avis(souci(x).message, 'erreur'); } };
   return (
     <main className="reglages">
-      <Entree salle="configurations"><h1>Réglages</h1></Entree>
-      <section><h2>Apparence</h2><div className="onglets">{(['sombre', 'clair', 'auto'] as Theme[]).map((t) => <button type="button" key={t} aria-pressed={theme === t} onClick={() => { poserTheme(t); setTheme(t); }}>{{ auto: pont.telephone ? 'Comme le téléphone' : 'Comme Windows', clair: 'Claire', sombre: 'Sombre' }[t]}</button>)}</div>
+      <Entree salle="configurations"><h1>{t.reglages.reglages}</h1></Entree>
+      <section><h2>{t.reglages.apparence}</h2><div className="onglets">{(['sombre', 'clair', 'auto'] as Theme[]).map((x) => <button type="button" key={x} aria-pressed={theme === x} onClick={() => { poserTheme(x); setTheme(x); }}>{{ auto: pont.telephone ? t.reglages.commeLeTelephone : t.reglages.commeWindows, clair: t.reglages.claire, sombre: t.reglages.sombre }[x]}</button>)}</div>
         <ChoixTour />
       </section>
-      {brouillons.length > 0 && <section><h2>Brouillons</h2><ul>{brouillons.map((b) => <li key={b.cle}><a href={b.cle === 'nouveau' ? '#/nouveau' : `#/modifier/${b.cle}`}>{b.fiche.entete.titre || 'Sans titre'}</a>, du {jour(b.date)}</li>)}</ul></section>}
-      {partagees.length > 0 && <section><h2>Fiches publiques</h2><ul>{partagees.map((p) => <li key={p.id}><a href={`#/fiche/${p.id}`}>{p.titre}</a> <button type="button" className="texte" onClick={() => void navigator.clipboard.writeText(lienPublic(connexion.partage, p.id)).then(() => avis('Lien copié.'))}>Copier le lien</button></li>)}</ul></section>}
+      {brouillons.length > 0 && <section><h2>{t.reglages.brouillons}</h2><ul>{brouillons.map((b) => <li key={b.cle}><Riche de={t.reglages.brouillonDu(b.fiche.entete.titre.replace(/[[\]]/g, '') || t.reglages.sansTitre, jour(b.date))} avec={[(x) => <a href={b.cle === 'nouveau' ? '#/nouveau' : `#/modifier/${b.cle}`}>{x}</a>]} /></li>)}</ul></section>}
+      {partagees.length > 0 && <section><h2>{t.reglages.fichesPubliques}</h2><ul>{partagees.map((p) => <li key={p.id}><a href={`#/fiche/${p.id}`}>{p.titre}</a> <button type="button" className="texte" onClick={() => void navigator.clipboard.writeText(lienPublic(connexion.partage, p.id)).then(() => avis(t.reglages.lienCopie))}>{t.reglages.copierLeLien}</button></li>)}</ul></section>}
       <section>
-        <h2>Archive</h2>
-        <p>Dépôt <button type="button" className="texte" onClick={() => void essayer(() => pont.ouvrir(`https://github.com/${connexion.depot}`))}>{connexion.depot}</button>{etat && `, ${etat.catalogue.entrees.length} fiches, lu le ${new Date(etat.date * 1000).toLocaleString('fr', { dateStyle: 'long', timeStyle: 'short' })}`}.</p>
-        <div className="actions"><button type="button" className="bouton" disabled={chargement} onClick={() => void rafraichir()}>{chargement ? 'Actualisation…' : 'Actualiser'}</button><button type="button" className="bouton" onClick={() => void essayer(async () => { await pont.deconnecter(); await reconnecter(); })}>Se déconnecter</button></div>
-        <p className="aide">{connexion.origine === 'gh' ? 'Connecté avec la session GitHub CLI de ce PC.' : pont.telephone ? "Connecté avec un jeton, chiffré sur ce téléphone. La déconnexion l'efface." : "Connecté avec un jeton, gardé dans le Gestionnaire d'identification de Windows. La déconnexion l'efface de ce PC."}</p>
+        <h2>{t.reglages.archive}</h2>
+        <p>{etat && <Riche de={t.reglages.depotDe(connexion.depot, etat.catalogue.entrees.length, new Date(etat.date * 1000).toLocaleString(langue, { dateStyle: 'long', timeStyle: 'short' }))} avec={[(x) => <button type="button" className="texte" onClick={() => void essayer(() => pont.ouvrir(`https://github.com/${connexion.depot}`))}>{x}</button>]} />}</p>
+        <div className="actions"><button type="button" className="bouton" disabled={chargement} onClick={() => void rafraichir()}>{chargement ? t.reglages.actualisation : t.reglages.actualiser}</button><button type="button" className="bouton" onClick={() => void essayer(async () => { await pont.deconnecter(); await reconnecter(); })}>{t.reglages.seDeconnecter}</button></div>
+        <p className="aide">{connexion.origine === 'gh' ? t.reglages.connecteAvecSessionGithubCli : pont.telephone ? t.reglages.connecteAvecJetonChiffreTelephone : t.reglages.connecteAvecJetonGardeDans}</p>
       </section>
       <section>
-        <h2>Lecture hors ligne</h2>
-        <p>Les fiches déjà ouvertes restent lisibles sans connexion. Elles occupent {cache === null ? '…' : octets(cache)}, 300 Mo au plus.</p>
-        <button type="button" className="bouton" onClick={() => void essayer(async () => { await pont.cacheVider(); setCache(await pont.cacheTaille()); avis('Copies hors ligne effacées.'); })}>Effacer ces copies</button>
+        <h2>{t.reglages.lectureHorsLigne}</h2>
+        <p>{t.reglages.fichesDejaOuvertesRestentLisibles(cache === null ? '…' : octets(cache))}</p>
+        <button type="button" className="bouton" onClick={() => void essayer(async () => { await pont.cacheVider(); setCache(await pont.cacheTaille()); avis(t.reglages.copiesHorsLigneEffacees); })}>{t.reglages.effacerCesCopies}</button>
       </section>
     </main>
   );

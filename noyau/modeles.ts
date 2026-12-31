@@ -1,3 +1,4 @@
+import { t } from './textes.ts';
 import type { Categorie } from './types.ts';
 
 const invite = (s: string) => `<!-- ${s} -->`;
@@ -5,18 +6,18 @@ const invite = (s: string) => `<!-- ${s} -->`;
 /** Le guide de départ selon la catégorie. Les commentaires disparaissent à l'affichage. */
 export function modeleGuide(categorie: Categorie): string {
   const sections: Record<string, [string, string][]> = {
-    'logiciels': [['À quoi ça sert', 'Ce que ça fait, et quand s’en servir.'], ['Installation', 'Ce qu’il faut cocher ou refuser pendant l’installation.'], ['Utilisation', 'Les gestes utiles, avec une capture par étape.'], ['Mes réglages', 'Ce qui change par rapport aux réglages d’origine.'], ['Dépannage', 'Un problème, sa solution.']],
-    'mes-outils': [['À quoi ça sert', 'Le problème réglé.'], ['Installation', 'Depuis un PC vierge.'], ['Utilisation', 'Les gestes utiles, avec une capture par étape.'], ['Modifier l’outil', 'Où est le code, comment le compiler.'], ['Dépannage', 'Un problème, sa solution.']],
-    'modeles-3d': [['À quoi ça sert', 'La pièce et ce qu’elle tient ou répare.'], ['Impression', 'Matière, hauteur de couche, parois, remplissage, orientation, supports.'], ['Montage', 'Visserie, ordre des pièces.'], ['Modifier la pièce', 'Le fichier source et les cotes à changer.']],
-    'configurations': [['À quoi ça sert', 'Le logiciel ou l’appareil réglé.'], ['Restaurer', 'Où copier les fichiers, dans quel ordre.'], ['Sauvegarder à nouveau', 'Comment refaire l’export.']],
-    'scripts': [['À quoi ça sert', 'Ce que fait le script.'], ['Lancer', 'La commande exacte, et les droits nécessaires.'], ['Options', 'Les paramètres.'], ['Annuler', 'Comment revenir en arrière.']],
-    'procedures': [['Quand la suivre', 'La situation de départ.'], ['Avant de commencer', 'Ce qu’il faut avoir sous la main.'], ['Étapes', 'Une action par étape, avec une capture.'], ['Vérifier', 'Comment savoir que ça a marché.'], ['Revenir en arrière', 'Comment annuler.']],
-    'tutoriels': [['Ce qu’on apprend', 'Le résultat, et le niveau de départ.'], ['Il faut', 'Le matériel, les logiciels, le temps.'], ['Le tuto', 'Les étapes, ou le lien et l’essentiel à en retenir s’il vient d’ailleurs.'], ['Pour aller plus loin', 'Autres liens, erreurs à éviter.']],
-    'sites': [['À quoi ça sert', 'Ce qu’on y trouve, et quand y aller.'], ['Bon à savoir', 'Compte nécessaire, limites, réglages utiles, solutions de rechange.']],
-    'listes': [['La liste', 'Un élément par ligne, avec un tiret. Un tableau marche aussi.']],
-    'notes': [['L’essentiel', 'L’idée ou l’information, comme je voudrais la relire dans six mois.'], ['D’où ça vient', 'La source, si elle compte.']],
-    'ressources': [['Ce que c’est', 'Le contenu et ses variantes.'], ['Où s’en servir', 'Les projets ou les logiciels concernés.'], ['Droits', 'Qui l’a fait, et ce qu’il est permis d’en faire.']],
+    'logiciels': [[t.modeles.quoiCaSert, t.modeles.queCaFaitQuandServir], [t.modeles.installation, t.modeles.quIlFautCocherOu], [t.modeles.utilisation, t.modeles.gestesUtilesAvecCapturePar], [t.modeles.mesReglages, t.modeles.quiChangeParRapportAux], [t.modeles.depannage, t.modeles.problemeSaSolution]],
+    'mes-outils': [[t.modeles.quoiCaSert, t.modeles.leProblemeRegle], [t.modeles.installation, t.modeles.depuisPcVierge], [t.modeles.utilisation, t.modeles.gestesUtilesAvecCapturePar], [t.modeles.modifierOutil, t.modeles.ouCodeCommentCompiler], [t.modeles.depannage, t.modeles.problemeSaSolution]],
+    'modeles-3d': [[t.modeles.quoiCaSert, t.modeles.pieceQuElleTientOu], [t.modeles.impression, t.modeles.matiereHauteurCoucheParoisRemplissage], [t.modeles.montage, t.modeles.visserieOrdrePieces], [t.modeles.modifierLaPiece, t.modeles.fichierSourceCotesChanger]],
+    'configurations': [[t.modeles.quoiCaSert, t.modeles.logicielOuAppareilRegle], [t.modeles.restaurer, t.modeles.ouCopierFichiersDansQuel], [t.modeles.sauvegarderANouveau, t.modeles.commentRefaireExport]],
+    'scripts': [[t.modeles.quoiCaSert, t.modeles.queFaitScript], [t.modeles.lancer, t.modeles.commandeExacteDroitsNecessaires], [t.modeles.options, t.modeles.lesParametres], [t.modeles.annuler, t.modeles.commentRevenirArriere]],
+    'procedures': [[t.modeles.quandLaSuivre, t.modeles.situationDepart], [t.modeles.avantDeCommencer, t.modeles.quIlFautAvoirSous], [t.modeles.etapes, t.modeles.actionParEtapeAvecCapture], [t.modeles.verifier, t.modeles.commentSavoirQueCaMarche], [t.modeles.revenirEnArriere, t.modeles.commentAnnuler]],
+    'tutoriels': [[t.modeles.quOnApprend, t.modeles.resultatNiveauDepart], [t.modeles.ilFaut, t.modeles.materielLogicielsTemps], [t.modeles.leTuto, t.modeles.etapesOuLienEssentielRetenir], [t.modeles.pourAllerPlusLoin, t.modeles.autresLiensErreursEviter]],
+    'sites': [[t.modeles.quoiCaSert, t.modeles.quOnYTrouveQuand], [t.modeles.bonASavoir, t.modeles.compteNecessaireLimitesReglagesUtiles]],
+    'listes': [[t.modeles.laListe, t.modeles.elementParLigneAvecTiret]],
+    'notes': [[t.modeles.essentiel, t.modeles.ideeOuInformationCommeJe], [t.modeles.ouCaVient, t.modeles.sourceSiElleCompte]],
+    'ressources': [[t.modeles.ceQueEst, t.modeles.contenuSesVariantes], [t.modeles.ouEnServir, t.modeles.projetsOuLogicielsConcernes], [t.modeles.droits, t.modeles.quiFaitQuIlPermis]],
   };
-  const libre: [string, string][] = [['À quoi ça sert', 'Ce que c’est, et quand s’en servir.'], ['Bon à savoir', 'Ce qu’il faut retenir.']];
+  const libre: [string, string][] = [[t.modeles.quoiCaSert, t.modeles.queQuandServir], [t.modeles.bonASavoir, t.modeles.quIlFautRetenir]];
   return (sections[categorie] ?? libre).map(([t, i]) => `## ${t}\n\n${invite(i)}`).join('\n\n') + '\n';
 }

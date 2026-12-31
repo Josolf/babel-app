@@ -1,3 +1,4 @@
+import { t } from '../../../noyau/textes.ts';
 import { isValidElement, memo, type ReactNode } from 'react';
 import Markdown from 'react-markdown';
 import rehypeRaw from 'rehype-raw';
@@ -41,7 +42,7 @@ export const Guide = memo(function Guide({ texte, image, lien, ouvrirImage, adre
           pre: ({ children }) => {
             const code = isValidElement<{ className?: string; children?: ReactNode }>(children) ? children : null;
             const brut = texteDe(code?.props.children).replace(/\n$/, '');
-            if (/language-mermaid/.test(code?.props.className ?? '')) return <p className="note">Schéma visible sur GitHub.</p>;
+            if (/language-mermaid/.test(code?.props.className ?? '')) return <p className="note">{t.guide.schemaVisibleGithub}</p>;
             return <div className="code"><pre>{children}</pre>{lien && <Copier texte={brut} />}</div>;
           },
           table: ({ children }) => <div className="table"><table>{children}</table></div>,
@@ -53,8 +54,8 @@ export const Guide = memo(function Guide({ texte, image, lien, ouvrirImage, adre
   );
 });
 
-export function Copier({ texte, nom = 'Copier' }: { texte: string; nom?: string }) {
-  return <button type="button" className="copier" onClick={(e) => { const b = e.currentTarget; void navigator.clipboard.writeText(texte).then(() => { b.textContent = 'Copié'; setTimeout(() => { b.textContent = nom; }, 1500); }); }}>{nom}</button>;
+export function Copier({ texte, nom = t.guide.copier }: { texte: string; nom?: string }) {
+  return <button type="button" className="copier" onClick={(e) => { const b = e.currentTarget; void navigator.clipboard.writeText(texte).then(() => { b.textContent = t.guide.copie; setTimeout(() => { b.textContent = nom; }, 1500); }); }}>{nom}</button>;
 }
 
 /** Titres de second niveau, pour le sommaire. */

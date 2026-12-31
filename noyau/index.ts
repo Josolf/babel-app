@@ -1,9 +1,10 @@
+import { langue, t } from './textes.ts';
 import type { Catalogue, Entree, Parcours } from './types.ts';
 import { infosCategorie, listeCategories, peutEtreCategorie } from './categories.ts';
 
 export const DEBUT = '<!-- index:debut -->', FIN = '<!-- index:fin -->';
 
-const alphabetique = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
+const alphabetique = new Intl.Collator(langue, { sensitivity: 'base', numeric: true });
 export const parTitre = <T extends { titre: string; id: string }>(a: T, b: T) => alphabetique.compare(a.titre, b.titre) || (a.id < b.id ? -1 : 1);
 
 export function ranger(catalogue: Catalogue): Catalogue {
@@ -23,17 +24,17 @@ export function nomSource(e: Entree): string {
   const s = e.source;
   if (s.type === 'github') return `[GitHub](https://github.com/${s.depot})`;
   if (s.type === 'winget') return `winget \`${s.id}\`${s.depot ? `, [GitHub](https://github.com/${s.depot})` : ''}`;
-  if (s.type === 'lien') return `[Site officiel](${s.url})`;
-  if (s.type === 'fichiers') return 'Fichiers dans Babel';
-  return 'À lire';
+  if (s.type === 'lien') return t.index.siteOfficiel(s.url);
+  if (s.type === 'fichiers') return t.index.fichiersDansBabel;
+  return t.index.aLire;
 }
 
 function tableau(entrees: Entree[], base: string): string {
   const lignes = entrees.map((e) => {
-    const notes = [e.manques.length ? 'à compléter' : '', e.etat === 'en-pause' ? 'en pause' : ''].filter(Boolean);
+    const notes = [e.manques.length ? t.index.aCompleter : '', e.etat === 'en-pause' ? t.index.enPause : ''].filter(Boolean);
     return `| [${cellule(e.titre)}](${base}${e.id}/README.md)${notes.length ? ` *(${notes.join(', ')})*` : ''} | ${cellule(e.resume)} | ${nomSource(e)} |`;
   });
-  return ['| Fiche | Résumé | Source |', '|---|---|---|', ...lignes].join('\n');
+  return [t.index.ficheResumeSource, '|---|---|---|', ...lignes].join('\n');
 }
 
 /** Première ligne des pages de catégorie : sert aussi à reconnaître celles qui n'ont plus lieu d'être. */
@@ -42,10 +43,10 @@ export const GENERE = '<!-- Page générée par « npm run index » : ne pas la 
 function indexGeneral(c: Catalogue): string {
   const visibles = c.entrees.filter((e) => e.etat !== 'archive');
   const completes = visibles.filter((e) => !e.manques.length).length;
-  const morceaux = [`${visibles.length} fiche${visibles.length > 1 ? 's' : ''}, dont ${completes} complète${completes > 1 ? 's' : ''}.`];
-  morceaux.push('### Rayons', ['| Rayon | Ce qu\'on y range | Fiches |', '|---|---|---|', ...listeCategories(c).map((cat) => {
+  const morceaux = [t.index.ficheDontComplete(visibles.length, completes)];
+  morceaux.push('### Rayons', [t.index.rayonQuOnYRange, '|---|---|---|', ...listeCategories(c).map((cat) => {
     const { nom, phrase } = infosCategorie(cat, c), n = visibles.filter((e) => e.categorie === cat).length;
-    return `| [${cellule(nom)}](${cat}/README.md) | ${cellule(phrase)} | ${n || '*à remplir*'} |`;
+    return `| [${cellule(nom)}](${cat}/README.md) | ${cellule(phrase)} | ${n || t.index.aRemplir} |`;
   })].join('\n'));
   if (c.parcours.length) {
     morceaux.push('### Parcours', c.parcours.map((p) => `- [${p.titre}](parcours/README.md#${ancre(p.titre)}) : ${p.resume}`).join('\n'));
@@ -55,11 +56,11 @@ function indexGeneral(c: Catalogue): string {
     if (ici.length) morceaux.push(`### [${infosCategorie(cat, c).nom}](${cat}/README.md)`, tableau(ici, `${cat}/`));
   }
   const archives = c.entrees.filter((e) => e.etat === 'archive');
-  if (archives.length) morceaux.push('### Archivées', archives.map((e) => `- [${e.titre}](${e.categorie}/${e.id}/README.md)`).join('\n'));
+  if (archives.length) morceaux.push(t.index.archivees, archives.map((e) => `- [${e.titre}](${e.categorie}/${e.id}/README.md)`).join('\n'));
   const etiquettes = new Map<string, Entree[]>();
   for (const e of visibles) for (const t of e.etiquettes) etiquettes.set(t, [...(etiquettes.get(t) ?? []), e]);
   if (etiquettes.size) {
-    morceaux.push('### Par étiquette', [...etiquettes].sort(([a], [b]) => alphabetique.compare(a, b))
+    morceaux.push(t.index.parEtiquette, [...etiquettes].sort(([a], [b]) => alphabetique.compare(a, b))
       .map(([t, es]) => `- \`${t}\` : ${es.map((e) => `[${e.titre}](${e.categorie}/${e.id}/README.md)`).join(', ')}`).join('\n'));
   }
   return morceaux.join('\n\n');
@@ -67,9 +68,9 @@ function indexGeneral(c: Catalogue): string {
 
 function pageCategorie(c: Catalogue, cat: string): string {
   const ici = c.entrees.filter((e) => e.categorie === cat), actives = ici.filter((e) => e.etat !== 'archive'), archives = ici.filter((e) => e.etat === 'archive');
-  return [GENERE, `# ${infosCategorie(cat, c).nom}`, `${infosCategorie(cat, c).phrase ? `${infosCategorie(cat, c).phrase}. ` : ''}[Retour à l'accueil](../README.md)`,
-    actives.length ? tableau(actives, '') : '*Aucune fiche pour le moment.*',
-    ...(archives.length ? ['## Archivées', tableau(archives, '')] : [])].join('\n\n') + '\n';
+  return [GENERE, `# ${infosCategorie(cat, c).nom}`, t.index.retourAccueilReadmeMd(infosCategorie(cat, c).phrase ? `${infosCategorie(cat, c).phrase}. ` : ''),
+    actives.length ? tableau(actives, '') : t.index.aucuneFichePourMoment,
+    ...(archives.length ? [t.index.archivees2, tableau(archives, '')] : [])].join('\n\n') + '\n';
 }
 
 /** L'ancre que GitHub donne à un titre. */
@@ -77,10 +78,10 @@ export const ancre = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/g
 
 function pageParcours(c: Catalogue): string {
   const parId = new Map(c.entrees.map((e) => [e.id, e]));
-  const morceaux = [GENERE, '# Parcours', "Des suites de fiches, à suivre dans l'ordre. [Retour à l'accueil](../README.md)"];
+  const morceaux = [GENERE, '# Parcours', t.index.suitesFichesSuivreDansOrdre];
   for (const p of c.parcours) {
     morceaux.push(`## ${p.titre}`, p.resume);
-    if (fichierWinget(p, c.entrees)) morceaux.push(`Pour installer d'un coup tous les logiciels winget de ce parcours, télécharger [${p.id}.winget.json](${p.id}.winget.json), puis lancer dans son dossier :`,
+    if (fichierWinget(p, c.entrees)) morceaux.push(t.index.pourInstallerCoupTousLogiciels(p.id),
       '```powershell\nwinget import -i ' + p.id + '.winget.json --accept-package-agreements --accept-source-agreements\n```');
     for (const etape of p.etapes) morceaux.push(`### ${etape.titre}`, etape.fiches.map((id) => {
       const e = parId.get(id);
@@ -109,7 +110,7 @@ export function fichierWinget(p: Parcours, entrees: Entree[]): string | null {
 
 export function remplacerIndex(readme: string, contenu: string): string {
   const a = readme.indexOf(DEBUT), b = readme.indexOf(FIN);
-  if (a < 0 || b < a) throw new Error(`README.md : les repères ${DEBUT} et ${FIN} sont absents`);
+  if (a < 0 || b < a) throw new Error(t.index.readmeMdReperesSontAbsents(DEBUT, FIN));
   return `${readme.slice(0, a + DEBUT.length)}\n\n${contenu}\n\n${readme.slice(b)}`;
 }
 

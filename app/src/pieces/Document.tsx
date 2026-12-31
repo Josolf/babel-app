@@ -1,3 +1,4 @@
+import { langue, t } from '../../../noyau/textes.ts';
 import { depotDe } from '../../../noyau/types.ts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Entree } from '../../../noyau/types.ts';
@@ -25,10 +26,10 @@ export function Document({ e, guide, readme, liens, image, imageReadme }: Props)
       </header>
       {(liens.length > 0 || s.type !== 'aucune') && (
         <section className="obtenir">
-          <h2>L'obtenir</h2>
+          <h2>{t.document.obtenir}</h2>
           <ul>
             {liens.map((l) => <li key={l.nom}>{l.url ? <a href={l.url}>{l.nom}</a> : l.nom}{l.taille ? ` (${octets(l.taille)})` : ''}</li>)}
-            {s.type === 'winget' && <li>Dans un terminal Windows : <code>winget install --id {s.id} -e</code></li>}
+            {s.type === 'winget' && <li>{t.document.dansTerminalWindows}{' '}<code>{`winget install --id ${s.id} -e`}</code></li>}
             {s.type === 'winget' && s.lien && <li><a href={s.lien}>{s.lien}</a></li>}
             {s.type === 'lien' && <li><a href={s.url}>{s.url}</a></li>}
             {depotDe(s) && (s.type !== 'github' || !liens.length) && <li><a href={`https://github.com/${depotDe(s)}`}>https://github.com/{depotDe(s)}</a></li>}
@@ -38,7 +39,7 @@ export function Document({ e, guide, readme, liens, image, imageReadme }: Props)
       {guide.trim() && <Guide texte={guide} image={(src) => image(src.replace(/^(\.\/)?images\//, ''))} adresse={web} prefixe="d-" />}
       {readme && <Guide texte={readme.texte} prefixe="r-" adresse={(h) => { const p = h.startsWith('#') ? null : cheminDans(readme, h); return p ? `https://github.com/${readme.depot}/blob/HEAD/${p}` : web(h); }}
         image={(src) => { const p = cheminDans(readme, src); return p ? imageReadme(p) : null; }} />}
-      {e.licence && <footer>Licence : {e.licence}</footer>}
+      {e.licence && <footer>{t.document.licence(e.licence)}</footer>}
     </article>
   );
 }
@@ -51,5 +52,5 @@ table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #d3d3e4;
 
 export function pageHtml(p: Props): string {
   const titre = p.e.titre.replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`);
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${titre}</title><style>${STYLE}</style></head><body>${renderToStaticMarkup(<Document {...p} />)}</body></html>`;
+  return `<!doctype html><html lang="${langue}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${titre}</title><style>${STYLE}</style></head><body>${renderToStaticMarkup(<Document {...p} />)}</body></html>`;
 }

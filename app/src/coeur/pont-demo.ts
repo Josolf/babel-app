@@ -32,7 +32,7 @@ export async function creerPontDemo(): Promise<Pont & { faux: FauxGithub; journa
   const secousse = async (id: string, total: number) => {
     for (let i = 1; i <= 10; i++) {
       await pause(40);
-      if (annules.delete(id)) throw { genre: 'annule', message: 'Téléchargement annulé.' };
+      if (annules.delete(id)) throw { genre: 'annule', code: 'telechargementAnnule' };
       for (const s of suiveurs) s({ id, recu: Math.round(total * i / 10), total });
     }
   };
@@ -52,13 +52,13 @@ export async function creerPontDemo(): Promise<Pont & { faux: FauxGithub; journa
   faux.avant = (m, c) => {
     if (scenario === 'jeton') return { statut: 401, corps: {}, hors_ligne: false, date: 0 };
     if (scenario === 'limite') return { statut: 403, corps: {}, hors_ligne: false, date: 0, reste: 0, reprise: Math.floor(Date.now() / 1000) + 1800 };
-    if ((scenario === 'horsligne' || sessionStorage.getItem('coupe')) && !(m === 'GET' && c.includes('/git/trees/main'))) throw { genre: 'hors_ligne', message: 'GitHub est injoignable.' };
+    if ((scenario === 'horsligne' || sessionStorage.getItem('coupe')) && !(m === 'GET' && c.includes('/git/trees/main'))) throw { genre: 'hors_ligne', code: 'injoignable' };
   };
   (window as any).__publique = publique;
   const pont: Pont & { faux: FauxGithub; journal: string[] } = {
     faux, journal,
     async api(m, c, corps, cacheDabord) {
-      if (cacheDabord) throw { genre: 'absent', message: '' };
+      if (cacheDabord) throw { genre: 'absent', code: 'rienEnCache' };
       if (c.startsWith('repos/camille/babel-partage')) {
         if (!partageExiste) return { statut: 404, corps: {}, hors_ligne: false, date: 0 };
         if (c === 'repos/camille/babel-partage') return { statut: 200, corps: { private: false }, hors_ligne: false, date: 0 };
@@ -71,11 +71,11 @@ export async function creerPontDemo(): Promise<Pont & { faux: FauxGithub; journa
     async connexion(): Promise<Connexion> { return { depot: 'camille/babel', partage: 'camille/babel-partage', connecte, origine: connecte ? 'jeton' : null, gh: scenario !== 'nouveau' && !this.telephone }; },
     async connecter(jeton, depot) {
       await pause(150);
-      if (jeton === 'mauvais') throw { genre: 'jeton', message: 'Le jeton GitHub est expiré ou a été supprimé.' };
-      if (scenario === 'nouveau' && !depot) throw { genre: 'depot_absent', message: 'alice/babel' };
+      if (jeton === 'mauvais') throw { genre: 'jeton', code: 'jetonExpire' };
+      if (scenario === 'nouveau' && !depot) throw { genre: 'depot_absent', code: 'depotAbsent', valeur: 'alice/babel' };
       connecte = true;
     },
-    async creerDepot(nom, pub) { if (pub && scenario !== 'refus') { partageExiste = true; journal.push(`depot public ${nom}`); return `camille/${nom}`; } throw { genre: 'refuse', message: 'Ce jeton ne peut pas créer de dépôt.' }; },
+    async creerDepot(nom, pub) { if (pub && scenario !== 'refus') { partageExiste = true; journal.push(`depot public ${nom}`); return `camille/${nom}`; } throw { genre: 'refuse', code: 'jetonSansCreation' }; },
     async deconnecter() { connecte = false; },
     async telecharger(t) { journal.push(`telecharger ${t.nom}`); await secousse(t.id, t.taille ?? 1e6); return `C:\\Téléchargements\\${t.nom}`; },
     async annuler(id) { annules.add(id); },

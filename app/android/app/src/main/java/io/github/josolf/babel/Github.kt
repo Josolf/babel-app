@@ -14,7 +14,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 private const val API = BuildConfig.API
 private const val ENVOI = BuildConfig.ENVOI
 
-class Erreur(val genre: String, message: String) : Exception(message)
+/** `code` : une entrée de « natif » dans noyau/textes/. L'interface écrit la phrase, dans sa langue. */
+class Erreur(val genre: String, val code: String, val valeur: String? = null) : Exception(code)
 
 fun maintenant() = System.currentTimeMillis() / 1000
 fun hexa(o: ByteArray) = o.joinToString("") { "%02x".format(it) }
@@ -85,7 +86,7 @@ class Github(private val cache: Cache) {
     private fun demander(adresse: String, accepte: String, etag: String? = null): HttpURLConnection {
         var url = URL(adresse)
         repeat(6) {
-            if (url.protocol != "https" && !BuildConfig.ESSAI) throw Erreur("interdit", "Adresse refusée.")
+            if (url.protocol != "https" && !BuildConfig.ESSAI) throw Erreur("interdit", "demandeRefusee")
             val c = url.openConnection() as HttpURLConnection
             c.instanceFollowRedirects = false
             c.connectTimeout = 10_000; c.readTimeout = 30_000
@@ -97,10 +98,10 @@ class Github(private val cache: Cache) {
             }
             val s = c.responseCode
             if (s !in listOf(301, 302, 303, 307, 308)) return c
-            url = URL(url, c.getHeaderField("Location") ?: throw Erreur("autre", "Redirection sans adresse."))
+            url = URL(url, c.getHeaderField("Location") ?: throw Erreur("autre", "redirection"))
             c.disconnect()
         }
-        throw Erreur("autre", "Trop de redirections.")
+        throw Erreur("autre", "redirection")
     }
     private fun corps(c: HttpURLConnection) = (if (c.responseCode >= 400) c.errorStream else c.inputStream)?.use { it.readBytes() } ?: ByteArray(0)
     private fun json(o: ByteArray): Any = try { JSONTokener(String(o)).nextValue() ?: JSONObject.NULL } catch (_: Exception) { JSONObject.NULL }
@@ -111,7 +112,7 @@ class Github(private val cache: Cache) {
         c.requestMethod = methode; c.instanceFollowRedirects = false
         c.connectTimeout = 10_000; c.readTimeout = 60_000
         c.setRequestProperty("User-Agent", "babel-app"); c.setRequestProperty("Accept", "application/vnd.github+json"); c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-        c.setRequestProperty("Authorization", "Bearer ${jeton ?: throw Erreur("jeton", "Il faut se connecter pour modifier l'archive.")}")
+        c.setRequestProperty("Authorization", "Bearer ${jeton ?: throw Erreur("jeton", "connexionRequise")}")
         if (taille >= 0) {
             c.doOutput = true; c.setFixedLengthStreamingMode(taille); c.setRequestProperty("Content-Type", type)
             c.outputStream.use(corps)
@@ -119,7 +120,7 @@ class Github(private val cache: Cache) {
         return c
     }
     fun modifier(methode: String, chemin: String, corps: JSONObject?): JSONObject {
-        if (!Regles.ecriture(methode, chemin, depot, corps)) throw Erreur("interdit", "Demande refusée : $methode $chemin")
+        if (!Regles.ecriture(methode, chemin, depot, corps)) throw Erreur("interdit", "demandeRefusee")
         val o = corps?.toString()?.toByteArray()
         try {
             val c = ecrire(methode, "$API/$chemin", "application/json", o?.size?.toLong() ?: -1) { it.write(o) }
@@ -127,36 +128,36 @@ class Github(private val cache: Cache) {
             c.getHeaderField("x-ratelimit-remaining")?.toLongOrNull()?.let { r.put("reste", it) }
             c.getHeaderField("x-ratelimit-reset")?.toLongOrNull()?.let { r.put("reprise", it) }
             return r
-        } catch (_: IOException) { throw Erreur("hors_ligne", "GitHub est injoignable. Vérifier la connexion.") }
+        } catch (_: IOException) { throw Erreur("hors_ligne", "injoignable") }
     }
 
     /** Un gros fichier, envoyé dans une Release de l'archive sans passer par la mémoire. */
     fun envoyer(release: Long, voulu: String, taille: Long, source: java.io.InputStream, stop: AtomicBoolean, suivi: (Long, Long) -> Unit): JSONObject {
-        if (taille >= 2L shl 30) throw Erreur("trop_gros", "GitHub refuse les fichiers de 2 Gio ou plus.")
+        if (taille >= 2L shl 30) throw Erreur("trop_gros", "plusDe2Go")
         val nom = Regles.nomRelease(voulu); val somme = MessageDigest.getInstance("SHA-256")
         val c = try {
             ecrire("POST", "$ENVOI/repos/$depot/releases/$release/assets?name=$nom", "application/octet-stream", taille) { s ->
                 val tampon = ByteArray(1 shl 16); var envoye = 0L
                 while (true) {
-                    if (stop.get()) throw Erreur("annule", "Envoi annulé.")
+                    if (stop.get()) throw Erreur("annule", "envoiAnnule")
                     val n = source.read(tampon); if (n < 0) break
                     s.write(tampon, 0, n); somme.update(tampon, 0, n); envoye += n; suivi(envoye, taille)
                 }
             }.also { it.responseCode }
-        } catch (_: IOException) { throw if (stop.get()) Erreur("annule", "Envoi annulé.") else Erreur("hors_ligne", "L'envoi a été interrompu.") }
-        if (c.responseCode == 422) throw Erreur("existe", "« $nom » existe déjà dans cette Release.")
+        } catch (_: IOException) { throw if (stop.get()) Erreur("annule", "envoiAnnule") else Erreur("hors_ligne", "envoiCoupe") }
+        if (c.responseCode == 422) throw Erreur("existe", "fichierExiste", nom)
         if (c.responseCode != 201) { c.disconnect(); throw refus(c.responseCode) }
         val v = json(corps(c)) as? JSONObject ?: JSONObject(); val sha = hexa(somme.digest()); val lu = v.optString("digest")
-        if ((lu.startsWith("sha256:") && lu != "sha256:$sha") || v.optLong("size", -1) != taille) throw Erreur("corrompu", "GitHub n'a pas reçu le fichier en entier.")
+        if ((lu.startsWith("sha256:") && lu != "sha256:$sha") || v.optLong("size", -1) != taille) throw Erreur("corrompu", "envoiIncomplet")
         return JSONObject().put("id", v.optLong("id")).put("nom", v.optString("name", nom)).put("taille", taille).put("sha256", sha)
     }
 
     fun appeler(chemin: String, cacheDabord: Boolean): JSONObject {
-        if (!Regles.chemin(chemin)) throw Erreur("interdit", "Demande refusée : $chemin")
+        if (!Regles.chemin(chemin)) throw Erreur("interdit", "demandeRefusee")
         val cle = "api:$chemin"
         val garde = cache.lire(cle)?.let { json(it) as? JSONObject }
         fun rendre(statut: Int, corps: Any, horsLigne: Boolean, date: Long) = JSONObject().put("statut", statut).put("corps", corps).put("hors_ligne", horsLigne).put("date", date)
-        if (cacheDabord) return garde?.let { rendre(200, it.get("corps"), false, it.getLong("date")) } ?: throw Erreur("absent", "Rien en cache.")
+        if (cacheDabord) return garde?.let { rendre(200, it.get("corps"), false, it.getLong("date")) } ?: throw Erreur("absent", "rienEnCache")
         try {
             val c = demander("$API/$chemin", "application/vnd.github+json", garde?.optString("etag")?.ifEmpty { null })
             val statut = c.responseCode
@@ -170,14 +171,14 @@ class Github(private val cache: Cache) {
             if (statut == 200) cache.ecrire(cle, JSONObject().put("etag", c.getHeaderField("ETag") ?: "").put("corps", corps).put("date", maintenant()).toString().toByteArray())
             return entete(rendre(statut, corps, false, maintenant()))
         } catch (_: IOException) {
-            return garde?.let { rendre(200, it.get("corps"), true, it.getLong("date")) } ?: throw Erreur("hors_ligne", "GitHub est injoignable. Vérifier la connexion.")
+            return garde?.let { rendre(200, it.get("corps"), true, it.getLong("date")) } ?: throw Erreur("hors_ligne", "injoignable")
         }
     }
 
     /** L'empreinte d'un contenu ne change jamais : une fois en cache, plus aucune demande. */
     fun blob(autre: String?, sha: String): ByteArray {
         val d = autre ?: depot
-        if (!Regles.sha(sha) || !Regles.depot(d)) throw Erreur("interdit", "Empreinte refusée.")
+        if (!Regles.sha(sha) || !Regles.depot(d)) throw Erreur("interdit", "demandeRefusee")
         cache.lire("blob:$sha")?.let { return it }
         val c = demander("$API/repos/$d/git/blobs/$sha", "application/vnd.github.raw+json")
         if (c.responseCode != 200) { c.disconnect(); throw refus(c.responseCode) }
@@ -198,12 +199,12 @@ class Github(private val cache: Cache) {
     /** Écrit dans `vers`, vérifie la taille et l'empreinte. */
     fun telecharger(origine: JSONObject, attendu: String?, taille: Long, stop: AtomicBoolean, vers: java.io.OutputStream, suivi: (Long, Long) -> Unit) {
         val d = origine.optString("depot").ifEmpty { depot }
-        if (!Regles.depot(d)) throw Erreur("interdit", "Origine refusée.")
+        if (!Regles.depot(d)) throw Erreur("interdit", "demandeRefusee")
         val (chemin, accepte) = when (origine.getString("type")) {
-            "blob" -> { val s = origine.getString("sha"); if (!Regles.sha(s)) throw Erreur("interdit", "Origine refusée."); "git/blobs/$s" to "application/vnd.github.raw+json" }
+            "blob" -> { val s = origine.getString("sha"); if (!Regles.sha(s)) throw Erreur("interdit", "demandeRefusee"); "git/blobs/$s" to "application/vnd.github.raw+json" }
             "release" -> "releases/assets/${origine.getLong("fichier")}" to "application/octet-stream"
             "source" -> "zipball" to "application/vnd.github+json"
-            else -> throw Erreur("interdit", "Origine refusée.")
+            else -> throw Erreur("interdit", "demandeRefusee")
         }
         val c = demander("$API/repos/$d/$chemin", accepte)
         if (c.responseCode != 200) { c.disconnect(); throw refus(c.responseCode) }
@@ -211,19 +212,19 @@ class Github(private val cache: Cache) {
         val somme = MessageDigest.getInstance("SHA-256"); val tampon = ByteArray(1 shl 16); var recu = 0L
         c.inputStream.use { e ->
             while (true) {
-                if (stop.get()) throw Erreur("annule", "Téléchargement annulé.")
+                if (stop.get()) throw Erreur("annule", "telechargementAnnule")
                 val n = e.read(tampon); if (n < 0) break
                 vers.write(tampon, 0, n); somme.update(tampon, 0, n); recu += n; suivi(recu, total)
             }
         }
-        if ((total >= 0 && total != recu) || (taille >= 0 && taille != recu)) throw Erreur("corrompu", "Le fichier reçu est incomplet.")
-        if (attendu != null && attendu.removePrefix("sha256:") != hexa(somme.digest())) throw Erreur("corrompu", "Le fichier reçu ne correspond pas à son empreinte.")
+        if ((total >= 0 && total != recu) || (taille >= 0 && taille != recu)) throw Erreur("corrompu", "fichierIncomplet")
+        if (attendu != null && attendu.removePrefix("sha256:") != hexa(somme.digest())) throw Erreur("corrompu", "empreinteFausse")
     }
 
     private fun refus(s: Int) = when (s) {
-        401 -> Erreur("jeton", "Le jeton GitHub est expiré ou a été supprimé.")
-        403, 429 -> Erreur("refuse", "GitHub refuse cette demande.")
-        404 -> Erreur("introuvable", "Introuvable sur GitHub, ou le jeton n'y a pas accès.")
-        else -> Erreur("autre", "GitHub a répondu $s.")
+        401 -> Erreur("jeton", "jetonExpire")
+        403, 429 -> Erreur("refuse", "githubRefuse")
+        404 -> Erreur("introuvable", "introuvable")
+        else -> Erreur("autre", "githubARepondu", "$s")
     }
 }

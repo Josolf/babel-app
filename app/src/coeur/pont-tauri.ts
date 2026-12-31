@@ -1,3 +1,4 @@
+import { t } from '../../../noyau/textes.ts';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { Avancement, Pont } from './pont.ts';
@@ -9,13 +10,13 @@ export const pontTauri: Pont = {
   texte: (sha, depot) => invoke('texte', { sha, depot: depot ?? null }),
   connexion: () => invoke('connexion'),
   connecter: (jeton, depot) => invoke('connecter', { jeton, depot: depot ?? null }),
-  creerDepot: (nom, publique) => invoke('creer_depot', { nom, public: publique }),
+  creerDepot: (nom, publique) => invoke('creer_depot', { nom, public: publique, description: publique ? t.pont.descriptionPartage : t.pont.descriptionArchive }),
   deconnecter: () => invoke('deconnecter'),
   telecharger: (d) => invoke('telecharger', { sha256: null, taille: null, ...d }),
   annuler: (id) => invoke('annuler', { id }),
   montrer: (chemin) => invoke('montrer', { chemin }),
   ouvrir: (url) => invoke('ouvrir', { url }),
-  choisirFichiers: () => invoke('choisir_fichiers'),
+  choisirFichiers: () => invoke('choisir_fichiers', { titre: t.edition.ajouterFichiersFiche }),
   lireChoisi: (chemin) => invoke('lire_choisi', { chemin }),
   envoyer: (d) => invoke('envoyer', d),
   copier: (d) => invoke('copier', d),

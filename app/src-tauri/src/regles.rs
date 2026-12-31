@@ -28,7 +28,7 @@ pub fn nom_valide(s: &str) -> bool {
 
 /// Lecture : n'importe quel dépôt visible avec le jeton. Écriture : seulement l'archive et le dépôt de partage, seulement ce que Babel utilise.
 pub fn autoriser(methode: &str, chemin: &str, ecriture: &[String], corps: Option<&serde_json::Value>) -> Res<()> {
-    let refus = || Erreur::new("interdit", format!("Demande refusée : {methode} {chemin}"));
+    let refus = || Erreur::new("interdit", "demandeRefusee");
     let (route, requete) = chemin.split_once('?').unwrap_or((chemin, ""));
     let propre = |s: &str| !s.contains("..") && !s.contains("//") && !s.chars().any(|c| c.is_control() || c.is_whitespace() || "\\#%@".contains(c));
     if !propre(route) || !propre(requete) { return Err(refus()); }

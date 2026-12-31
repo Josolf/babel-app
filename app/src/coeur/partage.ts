@@ -1,3 +1,4 @@
+import { langue, t } from '../../../noyau/textes.ts';
 import type { Entree } from '../../../noyau/types.ts';
 import { infosCategorie } from '../../../noyau/categories.ts';
 import { depotDe } from '../../../noyau/types.ts';
@@ -40,13 +41,13 @@ export function reecrireImages(r: Readme, nouvelles: Map<string, string>): strin
 }
 
 /** Ce que la fiche contient de personnel, à relire avant de la rendre publique. */
-export const aRelire = (guide: string, readme: Readme | null): Probleme[] => [...chercherSecrets('Mes notes', guide), ...(readme ? chercherSecrets('README du dépôt', readme.texte) : [])];
+export const aRelire = (guide: string, readme: Readme | null): Probleme[] => [...chercherSecrets(t.publication.mesNotes, guide), ...(readme ? chercherSecrets(t.publication.readmeDuDepot, readme.texte) : [])];
 
-const PAGE = '# Fiches partagées\n\nCe que j\'ai trouvé utile et choisi de partager. Tout se télécharge sans compte GitHub.\n';
+const PAGE = t.publication.fichesPartageesQueAiTrouve;
 function accueil(l: Partagee[]): string {
-  return `${PAGE}\n${l.length ? `| Outil | Résumé | Type |\n|---|---|---|\n${l.map((p) => `| [${p.titre.replace(/\|/g, '\\|')}](${p.id}/README.md) | ${p.resume.replace(/\|/g, '\\|')} | ${infosCategorie(p.categorie).nom} |`).join('\n')}` : '*Rien pour le moment.*'}\n`;
+  return `${PAGE}\n${l.length ? t.publication.outilResumeType(l.map((p) => `| [${p.titre.replace(/\|/g, '\\|')}](${p.id}/README.md) | ${p.resume.replace(/\|/g, '\\|')} | ${infosCategorie(p.categorie).nom} |`).join('\n')) : t.publication.rienPourMoment}\n`;
 }
-const trier = (l: Partagee[]) => [...l].sort((a, b) => a.titre.localeCompare(b.titre, 'fr'));
+const trier = (l: Partagee[]) => [...l].sort((a, b) => a.titre.localeCompare(b.titre, langue));
 
 export async function listePartagee(pont: PontApi, partage: string): Promise<Partagee[]> {
   try {
@@ -66,17 +67,17 @@ async function preparerDepot(pont: Pont, partage: string): Promise<void> {
   catch (e) {
     if (!(e instanceof Souci) || e.genre !== 'introuvable') throw e;
     try { await pont.creerDepot(partage.split('/')[1]!, true); }
-    catch { throw new Souci('depot_absent', `Le dépôt public ${partage} n'existe pas encore, ou le jeton n'y a pas accès.`); }
+    catch { throw new Souci('depot_absent', t.publication.depotPublicExistePasEncore(partage)); }
     r = await demander(pont, 'GET', `repos/${partage}`);
   }
-  if (r.corps.private !== false) throw new Souci('saisie', `Le dépôt ${partage} est privé : un lien vers lui ne marcherait que pour toi.`);
+  if (r.corps.private !== false) throw new Souci('saisie', t.publication.depotPriveLienVersLui(partage));
 }
 
 /** Copie une fiche dans le dépôt public et rend son lien. */
 export async function partager(pont: Pont, partage: string, e: Entree, d: { guide: string; readme: Readme | null; image: (nom: string) => string | null; fichiers: FichierAPartager[] }, etape: (s: string) => void): Promise<string> {
-  etape('Préparation du dépôt public');
+  etape(t.publication.preparationDepotPublic);
   await preparerDepot(pont, partage);
-  const octets = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Souci('hors_ligne', "Une image n'a pas pu être lue."); return versBase64(new Uint8Array(await r.arrayBuffer())); };
+  const octets = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Souci('hors_ligne', t.publication.imagePasPuEtreLue); return versBase64(new Uint8Array(await r.arrayBuffer())); };
   const images = new Map<string, string>();
   for (const i of e.images) { const u = d.image(i.nom); if (u) images.set(`images/${i.nom}`, await octets(u)); }
   let suite = '';
@@ -96,24 +97,24 @@ export async function partager(pont: Pont, partage: string, e: Entree, d: { guid
     const r = await garantirRelease(pont, partage, tag, e.titre, e.resume);
     for (const a of ancienne?.assets ?? []) await demander(pont, 'DELETE', `repos/${partage}/releases/assets/${a.id}`);
     for (const f of d.fichiers) {
-      etape(`Envoi de ${f.nom}`);
+      etape(t.publication.envoiDe(f.nom));
       const x = await pont.copier({ id: `partage-${e.id}`, origine: f.origine, nom: f.nom, release: r.id, partage: true });
       liens.push({ nom: f.nom, taille: x.taille, url: `https://github.com/${partage}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(x.nom)}` });
     }
   } else if (ancienne) await demander(pont, 'DELETE', `repos/${partage}/releases/${ancienne.id}`);
 
-  etape('Publication de la page');
+  etape(t.publication.publicationPage);
   const s = e.source;
   const obtenir = [
     ...liens.map((l) => `- [${l.nom}](${l.url})`),
-    ...(s.type === 'winget' ? [`- Avec winget : \`winget install --id ${s.id} -e\``, ...(s.lien ? [`- [Site officiel](${s.lien})`] : [])] : []),
-    ...(s.type === 'lien' ? [`- [Site officiel](${s.url})`] : []),
-    ...(depotDe(s) && (s.type !== 'github' || !d.readme) ? [`- [Le projet sur GitHub](https://github.com/${depotDe(s)})`] : []),
+    ...(s.type === 'winget' ? [t.publication.avecWingetWingetInstallId(s.id), ...(s.lien ? [t.publication.siteOfficiel(s.lien)] : [])] : []),
+    ...(s.type === 'lien' ? [t.publication.siteOfficiel(s.url)] : []),
+    ...(depotDe(s) && (s.type !== 'github' || !d.readme) ? [t.publication.projetSurGithub(depotDe(s)!)] : []),
   ];
   const couverture = images.has('images/00-couverture.png') && !d.readme ? '![](images/00-couverture.webp)\n\n' : '';
   // Les liens vers d'autres fiches mèneraient à un dépôt privé : on ne garde que leur texte.
   const guide = d.guide.replace(/(^|[^!])\[([^\]]+)\]\((?:\.\.\/)[^)]*\)/g, '$1$2').replace(/<!--[\s\S]*?-->/g, '');
-  const page = [`# ${e.titre}`, e.resume, ...(obtenir.length ? ['## Télécharger', obtenir.join('\n')] : []), couverture.trim(), guide.trim(), suite.trim(), ...(e.licence ? [`Licence : ${e.licence}`] : []), '[Tous les outils partagés](../README.md)'].filter(Boolean).join('\n\n') + '\n';
+  const page = [`# ${e.titre}`, e.resume, ...(obtenir.length ? [t.publication.telecharger, obtenir.join('\n')] : []), couverture.trim(), guide.trim(), suite.trim(), ...(e.licence ? [t.document.licence(e.licence)] : []), t.publication.tousOutilsPartagesReadmeMd].filter(Boolean).join('\n\n') + '\n';
   await publier(pont, partage, `Partage : ${e.titre}`, async ({ arbre, lire }) => {
     const liste = arbre.has('partage.json') ? JSON.parse(await lire('partage.json')) as Partagee[] : [];
     const neuve = trier([...liste.filter((p) => p.id !== e.id), { id: e.id, titre: e.titre, resume: e.resume, categorie: e.categorie }]);
@@ -143,10 +144,10 @@ export async function retirer(pont: PontApi, partage: string, id: string): Promi
 
 /** Copie de secours d'un dépôt externe : son code et les fichiers de sa dernière version, dans une Release de l'archive. */
 export async function secourir(pont: Pont, depot: string, e: Entree, etape: (s: string) => void): Promise<number> {
-  if (e.source.type !== 'github') throw new Souci('saisie', "Cette fiche n'a pas de dépôt GitHub.");
+  if (e.source.type !== 'github') throw new Souci('saisie', t.publication.fichePasDepotGithub);
   const source = e.source.depot, tag = `secours-${e.id}`;
   const version = await dernierRelease(pont, source);
-  const r = await garantirRelease(pont, depot, tag, `Copie de secours : ${e.titre}`, `Copie de https://github.com/${source}`);
+  const r = await garantirRelease(pont, depot, tag, t.publication.copieDeSecours(e.titre), t.publication.copieDepuis(`https://github.com/${source}`));
   const envois: { nom: string; origine: Origine }[] = [
     { nom: `code-${new Date().toLocaleDateString('sv')}.zip`, origine: { type: 'source', depot: source } },
     ...(version?.assets ?? []).map((a) => ({ nom: `${version!.tag_name}-${a.name}`, origine: { type: 'release', depot: source, fichier: a.id } as Origine })),
@@ -154,7 +155,7 @@ export async function secourir(pont: Pont, depot: string, e: Entree, etape: (s: 
   const deja = new Set(r.assets.map((a) => a.name)), neufs = new Set<string>();
   for (const f of envois) {
     if (deja.has(f.nom)) { neufs.add(f.nom); continue; }
-    etape(`Copie de ${f.nom}`);
+    etape(t.publication.copieDe(f.nom));
     neufs.add((await pont.copier({ id: `secours-${e.id}`, origine: f.origine, nom: f.nom, release: r.id, partage: false })).nom);
   }
   // L'ancienne copie ne part qu'une fois la nouvelle complète.

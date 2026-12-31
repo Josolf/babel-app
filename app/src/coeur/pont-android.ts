@@ -1,7 +1,8 @@
-import type { Avancement, Pont } from './pont.ts';
+import { t } from '../../../noyau/textes.ts';
+import { Souci, type Avancement, type Pont } from './pont.ts';
 
 interface Android { appeler(id: number, nom: string, donnees: string): void }
-type Retour = { bon: unknown } | { genre: string; message: string };
+type Retour = { bon: unknown } | { genre: string; code: string; valeur?: string };
 
 /** Le téléphone lit, télécharge et modifie les fiches. Installer, partager et faire une copie de secours restent sur le PC. */
 export function creerPontAndroid(android: Android): Pont {
@@ -12,7 +13,7 @@ export function creerPontAndroid(android: Android): Pont {
     avancer(a: Avancement) { for (const f of suiveurs) f(a); },
   };
   const demander = <T>(nom: string, d: object = {}) => new Promise<T>((ok, non) => { const id = ++n; attentes.set(id, { ok, non }); android.appeler(id, nom, JSON.stringify(d)); });
-  const surPc = () => Promise.reject({ genre: 'autre', message: "Cette action se fait depuis l'app Windows." });
+  const surPc = () => Promise.reject(new Souci('autre', t.pont.actionSeFaitDepuisApp));
   return {
     telephone: true,
     api: (methode, chemin, corps, cacheDabord) => demander('api', { methode, chemin, ...(corps ? { corps } : {}), cacheDabord: !!cacheDabord }),

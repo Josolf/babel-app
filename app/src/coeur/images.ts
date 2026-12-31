@@ -1,3 +1,4 @@
+import { t } from '../../../noyau/textes.ts';
 import type { Joint } from './operations.ts';
 import { Souci } from './pont.ts';
 
@@ -15,7 +16,7 @@ export function nomSuivant(images: Joint[], base: string): string {
 /** Réduit une capture et la convertit en WebP. Le passage par le canevas retire aussi les métadonnées. */
 export async function reduire(f: Blob): Promise<{ base64: string; taille: number }> {
   let bitmap: ImageBitmap;
-  try { bitmap = await createImageBitmap(f); } catch { throw new Souci('saisie', "Ce fichier n'est pas une image lisible."); }
+  try { bitmap = await createImageBitmap(f); } catch { throw new Souci('saisie', t.images.fichierPasImageLisible); }
   const r = Math.min(1, COTE_MAX / Math.max(bitmap.width, bitmap.height));
   const c = document.createElement('canvas');
   c.width = Math.round(bitmap.width * r); c.height = Math.round(bitmap.height * r);
@@ -24,7 +25,7 @@ export async function reduire(f: Blob): Promise<{ base64: string; taille: number
   x.drawImage(bitmap, 0, 0, c.width, c.height);
   bitmap.close();
   const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/webp', 0.86));
-  if (!blob || blob.type !== 'image/webp') throw new Souci('autre', "L'image n'a pas pu être convertie.");
+  if (!blob || blob.type !== 'image/webp') throw new Souci('autre', t.images.imagePasPuEtreConvertie);
   const o = new Uint8Array(await blob.arrayBuffer());
   return { base64: versBase64(o), taille: o.length };
 }

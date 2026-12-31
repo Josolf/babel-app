@@ -111,11 +111,11 @@ class Principale : Activity() {
         }
         return r
     }
-    private fun choisi(chemin: String): Long = choisis[chemin] ?: throw Erreur("a_rechoisir", "Ce fichier doit être choisi à nouveau.")
-    private fun ouvrirChoisi(chemin: String) = try { contentResolver.openInputStream(Uri.parse(chemin)) } catch (_: Exception) { null } ?: throw Erreur("a_rechoisir", "Ce fichier doit être choisi à nouveau.")
+    private fun choisi(chemin: String): Long = choisis[chemin] ?: throw Erreur("a_rechoisir", "aRechoisir")
+    private fun ouvrirChoisi(chemin: String) = try { contentResolver.openInputStream(Uri.parse(chemin)) } catch (_: Exception) { null } ?: throw Erreur("a_rechoisir", "aRechoisir")
 
     private fun brouillon(id: String): File {
-        if (!Regex("[a-z0-9-]{1,80}").matches(id)) throw Erreur("interdit", "Brouillon refusé.")
+        if (!Regex("[a-z0-9-]{1,80}").matches(id)) throw Erreur("interdit", "brouillonRefuse")
         return File(File(filesDir, "brouillons").apply { mkdirs() }, "$id.json")
     }
 
@@ -159,9 +159,9 @@ class Principale : Activity() {
         @JavascriptInterface fun appeler(id: Int, nom: String, donnees: String) {
             fils.execute {
                 val r = try { JSONObject().put("bon", faire(nom, JSONObject(donnees)) ?: JSONObject.NULL) }
-                catch (e: Erreur) { JSONObject().put("genre", e.genre).put("message", e.message) }
-                catch (_: IOException) { JSONObject().put("genre", "hors_ligne").put("message", "GitHub est injoignable. Vérifier la connexion.") }
-                catch (e: Exception) { JSONObject().put("genre", "autre").put("message", e.message ?: "Erreur inattendue.") }
+                catch (e: Erreur) { JSONObject().put("genre", e.genre).put("code", e.code).putOpt("valeur", e.valeur) }
+                catch (_: IOException) { JSONObject().put("genre", "hors_ligne").put("code", "injoignable") }
+                catch (e: Exception) { JSONObject().put("genre", "autre").put("code", "systeme").put("valeur", e.message ?: e.javaClass.simpleName) }
                 js("__babel.rendre($id,$r)")
             }
         }
@@ -179,7 +179,7 @@ class Principale : Activity() {
             "choisirFichiers" -> return choisirFichiers()
             "lireChoisi" -> {
                 val c = d.getString("chemin")
-                if (choisi(c) > 5L shl 20) throw Erreur("trop_gros", "Au-delà de 5 Mo, le fichier va dans une Release.")
+                if (choisi(c) > 5L shl 20) throw Erreur("trop_gros", "plusDe5Mo")
                 return Base64.encodeToString(ouvrirChoisi(c).use { it.readBytes() }, Base64.NO_WRAP)
             }
             "envoyer" -> {
@@ -191,7 +191,7 @@ class Principale : Activity() {
             "brouillonEcrire" -> {
                 val f = brouillon(d.getString("id")); val tmp = File(f.path + ".part")
                 tmp.writeText(d.getJSONObject("contenu").toString())
-                if (!tmp.renameTo(f)) throw Erreur("disque", "Le téléphone n'a pas pu enregistrer.")
+                if (!tmp.renameTo(f)) throw Erreur("disque", "enregistrementRate")
             }
             "brouillonSupprimer" -> brouillon(d.getString("id")).delete()
             "texte" -> return String(gh.blob(d.optString("depot").ifEmpty { null }, d.getString("sha")))
@@ -200,13 +200,13 @@ class Principale : Activity() {
             "montrer" -> montrer(d.getString("chemin"))
             "ouvrir" -> {
                 val u = Uri.parse(d.getString("url"))
-                if (u.scheme != "https" && u.scheme != "http") throw Erreur("interdit", "Seules les adresses web s'ouvrent.")
-                lancer(Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)) || throw Erreur("autre", "Aucun navigateur n'a pu s'ouvrir.")
+                if (u.scheme != "https" && u.scheme != "http") throw Erreur("interdit", "adresseRefusee")
+                lancer(Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)) || throw Erreur("autre", "sansNavigateur")
             }
             "theme" -> runOnUiThread { habiller(d.getBoolean("sombre")) }
             "cacheTaille" -> return cache.taille()
             "cacheVider" -> cache.vider()
-            else -> throw Erreur("interdit", "Demande inconnue.")
+            else -> throw Erreur("interdit", "demandeRefusee")
         }
         return null
     }
@@ -221,13 +221,13 @@ class Principale : Activity() {
     }
 
     private fun connecter(jeton: String, voulu: String) {
-        if (jeton.isEmpty() || jeton.any { it.code !in 33..126 }) throw Erreur("saisie", "Ce jeton n'est pas valide.")
-        if (voulu.isNotEmpty() && !Regles.depot(voulu)) throw Erreur("saisie", "Le dépôt doit être de la forme proprietaire/nom.")
+        if (jeton.isEmpty() || jeton.any { it.code !in 33..126 }) throw Erreur("saisie", "jetonInvalide")
+        if (voulu.isNotEmpty() && !Regles.depot(voulu)) throw Erreur("saisie", "formeDepot")
         val ancien = gh.jeton
         gh.jeton = jeton
         try {
             val depot = "${gh.compte()}/babel".let { voulu.ifEmpty { it } }
-            if (!gh.existe(depot)) throw Erreur("saisie", "Le dépôt $depot est introuvable, ou ce jeton n'y a pas accès.")
+            if (!gh.existe(depot)) throw Erreur("saisie", "depotIntrouvable", depot)
             coffre.ranger(jeton)
             if (gh.depot != depot) cache.vider()
             gh.depot = depot; coffre.depot = depot
@@ -245,11 +245,11 @@ class Principale : Activity() {
 
     private fun telecharger(d: JSONObject): String {
         val nom = d.getString("nom"); val id = d.getString("id")
-        if (!Regles.nom(nom)) throw Erreur("interdit", "Nom de fichier refusé.")
+        if (!Regles.nom(nom)) throw Erreur("interdit", "nomFichierRefuse")
         val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(nom.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
         val table = MediaStore.Downloads.EXTERNAL_CONTENT_URI
         val uri = contentResolver.insert(table, ContentValues().apply { put(MediaStore.Downloads.DISPLAY_NAME, nom); put(MediaStore.Downloads.MIME_TYPE, mime); put(MediaStore.Downloads.IS_PENDING, 1) })
-            ?: throw Erreur("disque", "Le dossier Téléchargements n'est pas accessible.")
+            ?: throw Erreur("disque", "sansTelechargements")
         val stop = AtomicBoolean(false); enCours[id] = stop
         try {
             contentResolver.openOutputStream(uri)!!.use { s ->
@@ -262,10 +262,10 @@ class Principale : Activity() {
     }
 
     private fun montrer(chemin: String) {
-        if (chemin !in enregistres) throw Erreur("interdit", "Ce fichier ne vient pas de Babel.")
+        if (chemin !in enregistres) throw Erreur("interdit", "pasDeBabel")
         val u = Uri.parse(chemin)
         lancer(Intent(Intent.ACTION_VIEW).setDataAndType(u, contentResolver.getType(u)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) ||
-            lancer(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) || throw Erreur("autre", "Le fichier est dans Téléchargements.")
+            lancer(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) || throw Erreur("autre", "dansTelechargements")
     }
     private fun lancer(i: Intent) = try { startActivity(i); true } catch (_: ActivityNotFoundException) { false }
 }

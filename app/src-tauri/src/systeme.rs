@@ -11,7 +11,7 @@ async fn winget(args: &[&str]) -> Res<String> {
     c.args(args);
     #[cfg(windows)]
     c.creation_flags(0x0800_0000);
-    let s = c.output().await.map_err(|_| Erreur::new("winget", "winget est absent de ce PC."))?;
+    let s = c.output().await.map_err(|_| Erreur::new("winget", "sansWinget"))?;
     Ok(String::from_utf8_lossy(&s.stdout).into_owned())
 }
 
@@ -19,7 +19,7 @@ async fn winget(args: &[&str]) -> Res<String> {
 pub async fn installes() -> Res<Vec<Paquet>> {
     let f = std::env::temp_dir().join(format!("babel-winget-{}.json", std::process::id()));
     winget(&["export", "-o", &f.to_string_lossy(), "--source", "winget", "--accept-source-agreements", "--disable-interactivity"]).await?;
-    let texte = tokio::fs::read_to_string(&f).await.map_err(|_| Erreur::new("winget", "winget n'a pas pu lister les logiciels."))?;
+    let texte = tokio::fs::read_to_string(&f).await.map_err(|_| Erreur::new("winget", "wingetMuet"))?;
     let _ = tokio::fs::remove_file(&f).await;
     let v: serde_json::Value = serde_json::from_str(texte.trim_start_matches('\u{feff}'))?;
     let table = winget(&["list", "--source", "winget", "--accept-source-agreements", "--disable-interactivity"]).await.unwrap_or_default();
@@ -42,7 +42,7 @@ fn nom_dans(table: &str, id: &str) -> Option<String> {
 
 /// Ouvre une fenêtre PowerShell visible : l'installation reste sous les yeux de l'utilisateur.
 pub fn installer(ids: &[String]) -> Res<()> {
-    if ids.is_empty() || ids.iter().any(|i| !winget_valide(i)) { return Err(Erreur::new("interdit", "Identifiant winget refusé.")); }
+    if ids.is_empty() || ids.iter().any(|i| !winget_valide(i)) { return Err(Erreur::new("interdit", "wingetRefuse")); }
     let accord = if ids.len() > 1 { " --accept-package-agreements --accept-source-agreements" } else { "" };
     let liste = ids.iter().map(|i| format!("'{i}'")).collect::<Vec<_>>().join(",");
     let commande = format!("foreach ($p in {liste}) {{ Write-Host \"`n== $p\" -ForegroundColor Yellow; winget install --id $p -e --source winget{accord} }}; Write-Host \"`nTermine. Cette fenetre peut etre fermee.\"");
@@ -50,7 +50,7 @@ pub fn installer(ids: &[String]) -> Res<()> {
     c.args(["-NoProfile", "-NoExit", "-Command", &commande]);
     #[cfg(windows)]
     { use std::os::windows::process::CommandExt; c.creation_flags(0x0000_0010); } // CREATE_NEW_CONSOLE
-    c.spawn().map_err(|_| Erreur::new("winget", "PowerShell n'a pas pu s'ouvrir."))?;
+    c.spawn().map_err(|_| Erreur::new("winget", "sansPowershell"))?;
     Ok(())
 }
 
@@ -59,7 +59,7 @@ pub async fn imprimer(fenetre: &tauri::WebviewWindow, fichier: &std::path::Path)
     use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2Environment6, ICoreWebView2_7};
     use webview2_com::PrintToPdfCompletedHandler;
     use windows_core::{Interface, HSTRING};
-    let rate = || Erreur::autre("Le PDF n'a pas pu être créé.");
+    let rate = || Erreur::autre("pdfRate");
     let (tx, rx) = tokio::sync::oneshot::channel::<bool>();
     let tx = std::sync::Arc::new(std::sync::Mutex::new(Some(tx)));
     let chemin = HSTRING::from(fichier.as_os_str());

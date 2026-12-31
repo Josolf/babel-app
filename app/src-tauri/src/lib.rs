@@ -87,12 +87,12 @@ async fn connexion(e: State<'_, Etat>) -> Res<Connexion> {
 #[tauri::command]
 async fn connecter(e: State<'_, Etat>, jeton: Option<String>, depot: Option<String>) -> Res<()> {
     let depot = depot.map(|d| d.trim().to_string()).filter(|d| !d.is_empty());
-    if depot.as_deref().is_some_and(|d| !regles::depot_valide(d)) { return Err(Erreur::new("saisie", "Le dépôt doit être de la forme proprietaire/nom.")); }
+    if depot.as_deref().is_some_and(|d| !regles::depot_valide(d)) { return Err(Erreur::new("saisie", "formeDepot")); }
     let (valeur, origine) = match jeton {
         Some(j) => (j.trim().to_string(), "jeton"),
-        None => (jeton::depuis_gh().await.ok_or_else(|| Erreur::new("saisie", "GitHub CLI n'est pas connecté sur ce PC."))?, "gh"),
+        None => (jeton::depuis_gh().await.ok_or_else(|| Erreur::new("saisie", "sansSessionGh"))?, "gh"),
     };
-    if valeur.is_empty() || !valeur.chars().all(|c| c.is_ascii_graphic()) { return Err(Erreur::new("saisie", "Ce jeton n'est pas valide.")); }
+    if valeur.is_empty() || !valeur.chars().all(|c| c.is_ascii_graphic()) { return Err(Erreur::new("saisie", "jetonInvalide")); }
     let ancien = e.gh.jeton.write().unwrap().replace(valeur.clone());
     let essai = async {
         let lire = |c: String| e.gh.requete(reqwest::Method::GET, &format!("{}/{c}", e.gh.api), "application/vnd.github+json").send();
@@ -102,7 +102,7 @@ async fn connecter(e: State<'_, Etat>, jeton: Option<String>, depot: Option<Stri
         let depot = depot.unwrap_or_else(|| format!("{compte}/babel"));
         match lire(format!("repos/{depot}")).await?.status().as_u16() {
             200 => Ok(depot),
-            404 => Err(Erreur::new("depot_absent", depot)),
+            404 => Err(Erreur::new("depot_absent", "depotAbsent").de(depot)),
             s => Err(erreur_statut(s)),
         }
     }.await;
@@ -121,15 +121,14 @@ async fn connecter(e: State<'_, Etat>, jeton: Option<String>, depot: Option<Stri
 
 /// Crée un dépôt sur le compte connecté. Un jeton limité n'en a pas le droit : l'interface propose alors la page de GitHub.
 #[tauri::command]
-async fn creer_depot(e: State<'_, Etat>, nom: String, public: bool) -> Res<String> {
-    if !regles::depot_valide(&format!("a/{nom}")) { return Err(Erreur::new("saisie", "Nom de dépôt refusé.")); }
-    let description = if public { "Fiches partagées depuis Babel" } else { "Ma bibliothèque d'outils, gérée avec Babel" };
+async fn creer_depot(e: State<'_, Etat>, nom: String, public: bool, description: String) -> Res<String> {
+    if !regles::depot_valide(&format!("a/{nom}")) { return Err(Erreur::new("saisie", "nomDepotRefuse")); }
     let corps = serde_json::json!({ "name": nom, "private": !public, "auto_init": true, "description": description });
     let r = e.gh.requete(reqwest::Method::POST, &format!("{}/user/repos", e.gh.api), "application/vnd.github+json").json(&corps).send().await?;
     match r.status().as_u16() {
         201 => Ok(r.json::<Value>().await?["full_name"].as_str().unwrap_or_default().to_string()),
-        422 => Err(Erreur::new("existe", format!("Un dépôt « {nom} » existe déjà."))),
-        403 | 404 => Err(Erreur::new("refuse", "Ce jeton ne peut pas créer de dépôt.")),
+        422 => Err(Erreur::new("existe", "depotExiste").de(nom)),
+        403 | 404 => Err(Erreur::new("refuse", "jetonSansCreation")),
         s => Err(erreur_statut(s)),
     }
 }
@@ -150,12 +149,12 @@ async fn api(e: State<'_, Etat>, methode: String, chemin: String, corps: Option<
 
 #[tauri::command]
 async fn texte(e: State<'_, Etat>, sha: String, depot: Option<String>) -> Res<String> {
-    String::from_utf8(e.gh.blob(&e.cache, depot.as_deref(), &sha).await?).map_err(|_| Erreur::autre("Ce fichier n'est pas du texte."))
+    String::from_utf8(e.gh.blob(&e.cache, depot.as_deref(), &sha).await?).map_err(|_| Erreur::autre("pasDuTexte"))
 }
 
 #[tauri::command]
 async fn telecharger(app: AppHandle, e: State<'_, Etat>, id: String, origine: Origine, nom: String, sha256: Option<String>, taille: Option<u64>) -> Res<String> {
-    let dossier = app.path().download_dir().map_err(|_| Erreur::new("disque", "Dossier Téléchargements introuvable."))?;
+    let dossier = app.path().download_dir().map_err(|_| Erreur::new("disque", "sansTelechargements"))?;
     let stop = e.debut(&id);
     let r = transferts::telecharger(&e.gh, &origine, &dossier, &nom, sha256.as_deref(), taille, &stop, suivi(&app, &id)).await;
     e.fin(&id);
@@ -172,24 +171,24 @@ fn annuler(e: State<'_, Etat>, id: String) {
 #[tauri::command]
 fn montrer(app: AppHandle, e: State<'_, Etat>, chemin: String) -> Res<()> {
     let p = PathBuf::from(chemin);
-    if !e.enregistres.lock().unwrap().contains(&p) { return Err(Erreur::new("interdit", "Ce fichier ne vient pas de Babel.")); }
-    app.opener().reveal_item_in_dir(p).map_err(|x| Erreur::autre(x.to_string()))
+    if !e.enregistres.lock().unwrap().contains(&p) { return Err(Erreur::new("interdit", "pasDeBabel")); }
+    app.opener().reveal_item_in_dir(p).map_err(|x| Erreur::autre("systeme").de(x))
 }
 
 #[tauri::command]
 fn ouvrir(app: AppHandle, url: String) -> Res<()> {
-    let u = reqwest::Url::parse(&url).map_err(|_| Erreur::new("interdit", "Adresse invalide."))?;
-    if u.scheme() != "https" && u.scheme() != "http" { return Err(Erreur::new("interdit", "Seules les adresses web s'ouvrent.")); }
-    app.opener().open_url(u.as_str(), None::<&str>).map_err(|x| Erreur::autre(x.to_string()))
+    let u = reqwest::Url::parse(&url).map_err(|_| Erreur::new("interdit", "adresseRefusee"))?;
+    if u.scheme() != "https" && u.scheme() != "http" { return Err(Erreur::new("interdit", "adresseRefusee")); }
+    app.opener().open_url(u.as_str(), None::<&str>).map_err(|x| Erreur::autre("systeme").de(x))
 }
 
 #[derive(Serialize)]
 struct Choisi { chemin: String, nom: String, taille: u64 }
 
 #[tauri::command]
-async fn choisir_fichiers(app: AppHandle, e: State<'_, Etat>) -> Res<Vec<Choisi>> {
+async fn choisir_fichiers(app: AppHandle, e: State<'_, Etat>, titre: String) -> Res<Vec<Choisi>> {
     let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog().file().set_title("Ajouter des fichiers à la fiche").pick_files(move |f| { let _ = tx.send(f); });
+    app.dialog().file().set_title(titre).pick_files(move |f| { let _ = tx.send(f); });
     let mut v = vec![];
     for f in rx.await.ok().flatten().unwrap_or_default() {
         let Ok(p) = f.into_path() else { continue };
@@ -202,13 +201,13 @@ async fn choisir_fichiers(app: AppHandle, e: State<'_, Etat>) -> Res<Vec<Choisi>
 
 fn choisi(e: &Etat, chemin: &str) -> Res<PathBuf> {
     let p = PathBuf::from(chemin);
-    if e.choisis.lock().unwrap().contains(&p) { Ok(p) } else { Err(Erreur::new("a_rechoisir", "Ce fichier doit être choisi à nouveau.")) }
+    if e.choisis.lock().unwrap().contains(&p) { Ok(p) } else { Err(Erreur::new("a_rechoisir", "aRechoisir")) }
 }
 
 #[tauri::command]
 fn lire_choisi(e: State<'_, Etat>, chemin: String) -> Res<String> {
     let p = choisi(&e, &chemin)?;
-    if std::fs::metadata(&p)?.len() > 5 * 1024 * 1024 { return Err(Erreur::new("trop_gros", "Au-delà de 5 Mo, le fichier va dans une Release.")); }
+    if std::fs::metadata(&p)?.len() > 5 * 1024 * 1024 { return Err(Erreur::new("trop_gros", "plusDe5Mo")); }
     Ok(base64::engine::general_purpose::STANDARD.encode(std::fs::read(p)?))
 }
 
@@ -237,7 +236,7 @@ async fn copier(app: AppHandle, e: State<'_, Etat>, id: String, origine: Origine
 
 #[tauri::command]
 async fn exporter(app: AppHandle, e: State<'_, Etat>, id: String, page: String, pieces: Vec<Piece>, nom: String) -> Res<String> {
-    let dossier = app.path().download_dir().map_err(|_| Erreur::new("disque", "Dossier Téléchargements introuvable."))?;
+    let dossier = app.path().download_dir().map_err(|_| Erreur::new("disque", "sansTelechargements"))?;
     let stop = e.debut(&id);
     let r = transferts::exporter(&e.gh, &e.cache, &page, &pieces, &dossier, &nom, &stop, suivi(&app, &id)).await;
     e.fin(&id);
@@ -249,8 +248,8 @@ async fn exporter(app: AppHandle, e: State<'_, Etat>, id: String, page: String, 
 /// Enregistre la page affichée en PDF. L'interface ne montre alors que la fiche, mise en page pour l'impression.
 #[tauri::command]
 async fn pdf(app: AppHandle, fenetre: tauri::WebviewWindow, e: State<'_, Etat>, nom: String) -> Res<String> {
-    if !regles::nom_valide(&nom) { return Err(Erreur::new("interdit", "Nom de fichier refusé.")); }
-    let dossier = app.path().download_dir().map_err(|_| Erreur::new("disque", "Dossier Téléchargements introuvable."))?;
+    if !regles::nom_valide(&nom) { return Err(Erreur::new("interdit", "nomFichierRefuse")); }
+    let dossier = app.path().download_dir().map_err(|_| Erreur::new("disque", "sansTelechargements"))?;
     let fin = transferts::libre(&dossier, &nom);
     systeme::imprimer(&fenetre, &fin).await?;
     e.enregistres.lock().unwrap().insert(fin.clone());
@@ -264,7 +263,7 @@ async fn winget_installes() -> Res<Vec<systeme::Paquet>> { systeme::installes().
 fn winget_installer(ids: Vec<String>) -> Res<()> { systeme::installer(&ids) }
 
 fn brouillon(e: &Etat, id: &str) -> Res<PathBuf> {
-    if id.is_empty() || id.len() > 80 || !id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') { return Err(Erreur::new("interdit", "Brouillon refusé.")); }
+    if id.is_empty() || id.len() > 80 || !id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') { return Err(Erreur::new("interdit", "brouillonRefuse")); }
     Ok(e.donnees.join("brouillons").join(format!("{id}.json")))
 }
 

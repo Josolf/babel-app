@@ -70,14 +70,14 @@ impl Github {
     pub async fn appeler(&self, cache: &Cache, methode: &str, chemin: &str, corps: Option<Value>, cache_dabord: bool) -> Res<Reponse> {
         regles::autoriser(methode, chemin, &[self.cible(false), self.cible(true)], corps.as_ref())?;
         let url = format!("{}/{chemin}", self.api);
-        let m = Method::from_bytes(methode.as_bytes()).map_err(|_| Erreur::autre("méthode inconnue"))?;
+        let m = Method::from_bytes(methode.as_bytes()).map_err(|_| Erreur::autre("demandeRefusee"))?;
         let lecture = methode == "GET";
         let cle = format!("api:{chemin}");
         let garde: Option<EnCache> = if lecture { cache.lire(&cle).and_then(|v| serde_json::from_slice(&v).ok()) } else { None };
         // Affichage immédiat au démarrage ; l'interface redemande ensuite la version fraîche.
         if cache_dabord {
             return garde.map(|g| Reponse { statut: 200, corps: g.corps, hors_ligne: false, date: g.date, reprise: None, reste: None })
-                .ok_or_else(|| Erreur::new("absent", "Rien en cache."));
+                .ok_or_else(|| Erreur::new("absent", "rienEnCache"));
         }
         let mut r = self.requete(m, &url, "application/vnd.github+json");
         if let Some(e) = garde.as_ref().and_then(|g| g.etag.as_deref()) { r = r.header(header::IF_NONE_MATCH, e); }
@@ -108,7 +108,7 @@ impl Github {
 
     /// Un blob, de l'archive ou d'un dépôt cité. Son empreinte ne change jamais : une fois en cache, plus aucune requête.
     pub async fn blob(&self, cache: &Cache, depot: Option<&str>, sha: &str) -> Res<Vec<u8>> {
-        if !regles::sha_valide(sha) || depot.is_some_and(|d| !regles::depot_valide(d)) { return Err(Erreur::new("interdit", "empreinte invalide")); }
+        if !regles::sha_valide(sha) || depot.is_some_and(|d| !regles::depot_valide(d)) { return Err(Erreur::new("interdit", "demandeRefusee")); }
         let cle = format!("blob:{sha}");
         if let Some(v) = cache.lire(&cle) { return Ok(v); }
         let url = format!("{}/repos/{}/git/blobs/{sha}", self.api, depot.map(String::from).unwrap_or_else(|| self.depot()));
@@ -122,9 +122,9 @@ impl Github {
 
 pub fn erreur_statut(s: u16) -> Erreur {
     match s {
-        401 => Erreur::new("jeton", "Le jeton GitHub est expiré ou a été supprimé."),
-        403 | 429 => Erreur::new("refuse", "GitHub refuse cette demande."),
-        404 => Erreur::new("introuvable", "Introuvable sur GitHub, ou le jeton n'y a pas accès."),
-        _ => Erreur::autre(format!("GitHub a répondu {s}.")),
+        401 => Erreur::new("jeton", "jetonExpire"),
+        403 | 429 => Erreur::new("refuse", "githubRefuse"),
+        404 => Erreur::new("introuvable", "introuvable"),
+        _ => Erreur::autre("githubARepondu").de(s),
     }
 }

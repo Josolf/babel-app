@@ -17,7 +17,7 @@ for (const [style, [, chromas]] of Object.entries(STYLES_DE_TOUR)) for (const [m
   const [, ...autres] = Object.entries(chromas).map(([c, [, echanges]]) => [c, echanges]);
   palettes[`${style}-${m}`] = { spirale, ...hautes }[style](m).png(`${d}/tours/${style}-${m}.png`, 1, teinte, Object.fromEntries(autres));
 }
-const styles = Object.fromEntries(Object.entries(STYLES_DE_TOUR).map(([style, [nom, chromas]]) => [style, { nom, ...(style === DESSIN_A_PART && { aPart: true }), chromas: Object.fromEntries(Object.entries(chromas).map(([c, [n]]) => [c, n])) }]));
+const styles = Object.fromEntries(Object.entries(STYLES_DE_TOUR).map(([style, [, chromas]]) => [style, { ...(style === DESSIN_A_PART && { aPart: true }), chromas: Object.keys(chromas) }]));
 writeFileSync(`${d}/tours/tours.json`, JSON.stringify({ styles, palettes }) + '\n');
 icone().png(`${d}/icone.png`, 32); // icônes Windows ensuite : npx tauri icon src/images/icone.png
 for (const [nom, dessine] of Object.entries(SALLES)) { const t = new Toile(128, 72); dessine(t); t.png(`${d}/salles/${nom}.png`, 8); }

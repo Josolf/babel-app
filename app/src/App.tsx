@@ -1,3 +1,4 @@
+import { t } from '../../noyau/textes.ts';
 import { Plus, Search, Settings } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import icone from './images/icone.png';
@@ -51,16 +52,16 @@ function Cadre() {
     : route.page === 'nouveau' || route.page === 'modifier' ? <Edition key={`${route.page}/${route.id}`} route={route} /> : route.page === 'reglages' ? <Reglages /> : <Accueil />;
   return <>
     <header className="barre">
-      <a className="marque" href="#/"><img src={icone} alt="" />Babel</a>
-      <div className="chercher"><Search aria-hidden="true" /><input ref={champ} type="search" value={saisie} placeholder="Chercher une fiche, un sujet…" aria-label="Chercher" onChange={(e) => chercher(e.target.value)}
+      <a className="marque" href="#/"><img src={icone} alt="" />{t.app.babel}</a>
+      <div className="chercher"><Search aria-hidden="true" /><input ref={champ} type="search" value={saisie} placeholder={t.app.chercherFicheSujet} aria-label={t.app.chercher} onChange={(e) => chercher(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') (document.querySelector('.cartes a') as HTMLElement | null)?.click(); if (e.key === 'ArrowDown') { e.preventDefault(); (document.querySelector('.cartes a') as HTMLElement | null)?.focus(); } if (e.key === 'Escape') chercher(''); }} /></div>
-      <nav><a className="bouton" href="#/nouveau"><Plus aria-hidden="true" />Ajouter</a><a href="#/reglages"><Settings aria-hidden="true" /><span>Réglages</span></a></nav>
+      <nav><a className="bouton" href="#/nouveau"><Plus aria-hidden="true" />{t.app.ajouter}</a><a href="#/reglages"><Settings aria-hidden="true" /><span>{t.app.reglages}</span></a></nav>
     </header>
-    {etat?.horsLigne && <p className="bandeau" role="status">Hors ligne. Version lue le {jour(etat.date * 1000)}. <button type="button" className="texte" disabled={chargement} onClick={() => void rafraichir()}>Réessayer</button></p>}
-    {erreur && etat && <p className="bandeau erreur" role="alert">{erreur.message} {erreur.genre === 'jeton' ? <button type="button" className="texte" onClick={() => void pont.deconnecter().then(reconnecter)}>Se reconnecter</button> : <button type="button" className="texte" disabled={chargement} onClick={() => void rafraichir()}>Réessayer</button>}</p>}
-    {!route.page && !!etat?.illisibles.length && <div className="bandeau" role="status">{etat.illisibles.length > 1 ? `${etat.illisibles.length} pages du dépôt contiennent une erreur et ne s'affichent` : "Une page du dépôt contient une erreur et ne s'affiche"} pas à jour :
+    {etat?.horsLigne && <p className="bandeau" role="status">{t.app.horsLigneVersionLue(jour(etat.date * 1000))}{' '}<button type="button" className="texte" disabled={chargement} onClick={() => void rafraichir()}>{t.app.reessayer}</button></p>}
+    {erreur && etat && <p className="bandeau erreur" role="alert">{erreur.message} {erreur.genre === 'jeton' ? <button type="button" className="texte" onClick={() => void pont.deconnecter().then(reconnecter)}>{t.app.seReconnecter}</button> : <button type="button" className="texte" disabled={chargement} onClick={() => void rafraichir()}>{t.app.reessayer}</button>}</p>}
+    {!route.page && !!etat?.illisibles.length && <div className="bandeau" role="status">{t.app.pagesEnErreur(etat.illisibles.length)}
       <ul>{etat.illisibles.map((x) => <li key={x.chemin}><button type="button" className="texte" onClick={() => void pont.ouvrir(`https://github.com/${connexion.depot}/blob/main/${x.chemin}`)}>{x.chemin}</button> : {x.message}</li>)}</ul></div>}
-    {page ?? (erreur ? <Bloque /> : <main className="vide"><p role="status">Ouverture de {connexion.depot}…</p></main>)}
+    {page ?? (erreur ? <Bloque /> : <main className="vide"><p role="status">{t.app.ouvertureDe(connexion.depot)}</p></main>)}
   </>;
 }
 
@@ -75,17 +76,17 @@ function Bloque() {
   if (depot === 'vide') return (
     <main className="vide">
       <MaTour className="illustre" />
-      <h1>Créer mon Babel</h1>
-      <p>Le dépôt {connexion.depot} est vide. Babel va y poser son sommaire et ses rayons, prêts à remplir.</p>
-      <button type="button" className="bouton fort" disabled={occupe} onClick={() => { setOccupe(true); setRate(''); amorcer(pont, connexion.depot).then(appliquer, (x) => setRate(souci(x).message)).finally(() => setOccupe(false)); }}>{occupe ? 'Création…' : 'Créer mon Babel'}</button>
+      <h1>{t.app.creerMonBabel}</h1>
+      <p>{t.app.depotVideBabelVaY(connexion.depot)}</p>
+      <button type="button" className="bouton fort" disabled={occupe} onClick={() => { setOccupe(true); setRate(''); amorcer(pont, connexion.depot).then(appliquer, (x) => setRate(souci(x).message)).finally(() => setOccupe(false)); }}>{occupe ? t.app.creation : t.app.creerMonBabel}</button>
       {rate && <p className="erreur" role="alert">{rate}</p>}
     </main>
   );
   return (
     <main className="vide">
-      <h1>L'archive ne s'ouvre pas</h1>
-      <p className="erreur" role="alert">{depot === 'autre' ? `Le dépôt ${connexion.depot} contient autre chose qu'un Babel. Choisir un dépôt vide ou une archive existante.` : erreur!.message}</p>
-      <div className="actions centre"><button type="button" className="bouton fort" disabled={chargement} onClick={() => void rafraichir()}>Réessayer</button><button type="button" className="bouton" onClick={() => void pont.deconnecter().then(reconnecter)}>Changer de compte ou de dépôt</button></div>
+      <h1>{t.app.archiveNeOuvrePas}</h1>
+      <p className="erreur" role="alert">{depot === 'autre' ? t.app.depotContientAutreChoseQu(connexion.depot) : erreur!.message}</p>
+      <div className="actions centre"><button type="button" className="bouton fort" disabled={chargement} onClick={() => void rafraichir()}>{t.app.reessayer}</button><button type="button" className="bouton" onClick={() => void pont.deconnecter().then(reconnecter)}>{t.app.changerCompteOuDepot}</button></div>
     </main>
   );
 }

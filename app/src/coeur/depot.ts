@@ -1,3 +1,4 @@
+import { t } from '../../../noyau/textes.ts';
 import { rattraper, type Illisible } from '../../../noyau/rattraper.ts';
 import type { Catalogue } from '../../../noyau/types.ts';
 import { demander, Souci, type PontApi } from './pont.ts';
@@ -11,16 +12,16 @@ export type Contenu = { texte: string } | { base64: string } | { sha: string } |
 export type Changements = Map<string, Contenu>;
 
 function lireArbre(corps: any): Arbre {
-  if (corps.truncated) throw new Souci('autre', "L'archive est trop grande pour être lue d'un coup.");
+  if (corps.truncated) throw new Souci('autre', t.depot.archiveTropGrandePourEtre);
   return new Map(corps.tree.filter((n: any) => n.type === 'blob').map((n: any) => [n.path, { sha: n.sha, taille: n.size ?? 0 }]));
 }
 
 /** Le catalogue, complété par ce qui a été ajouté ou modifié directement sur GitHub. */
 async function lireCatalogue(pont: PontApi, arbre: Arbre): Promise<{ catalogue: Catalogue; illisibles: Illisible[] }> {
   const n = arbre.get('catalogue.json');
-  if (!n) throw new Souci('introuvable', "Ce dépôt n'est pas une archive Babel : catalogue.json est absent.");
+  if (!n) throw new Souci('introuvable', t.depot.depotPasArchiveBabelCatalogue);
   const c = JSON.parse(await pont.texte(n.sha)) as Catalogue;
-  if (c.version !== 1) throw new Souci('autre', "Cette archive a été écrite par une version plus récente de Babel. Mettre l'app à jour.");
+  if (c.version !== 1) throw new Souci('autre', t.depot.archiveEteEcriteParVersion);
   return rattraper(c, arbre, (chemin) => pont.texte(arbre.get(chemin)!.sha).catch(() => null));
 }
 
@@ -48,11 +49,11 @@ export async function publier<T>(pont: PontApi, depot: string, message: string, 
   const envoyes = new Map<string, string>();
   for (let essai = 0; ; essai++) {
     const tete = await demander(pont, 'GET', `${base}/ref/heads/main`);
-    if (tete.hors_ligne) throw new Souci('hors_ligne', 'Il faut une connexion pour publier. Le brouillon est conservé.');
+    if (tete.hors_ligne) throw new Souci('hors_ligne', t.depot.ilFautConnexionPourPublier);
     const parent = tete.corps.object.sha as string;
     const arbreParent = (await demander(pont, 'GET', `${base}/commits/${parent}`)).corps.tree.sha as string;
     const arbre = lireArbre((await demander(pont, 'GET', `${base}/trees/${arbreParent}?recursive=1`)).corps);
-    const lire = async (chemin: string) => { const n = arbre.get(chemin); if (!n) throw new Souci('introuvable', `${chemin} est absent du dépôt.`); return pont.texte(n.sha, depot); };
+    const lire = async (chemin: string) => { const n = arbre.get(chemin); if (!n) throw new Souci('introuvable', t.depot.absentDepot(chemin)); return pont.texte(n.sha, depot); };
     const { changements, resultat } = await faire({ arbre, lire });
 
     const entrees: { path: string; mode: '100644'; type: 'blob'; sha?: string | null; content?: string }[] = [];

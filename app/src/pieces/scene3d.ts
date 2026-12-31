@@ -1,5 +1,7 @@
 // Chargé seulement quand on ouvre un modèle : c'est le plus gros morceau de l'app.
+import { t } from '../../../noyau/textes.ts';
 import { AmbientLight, Box3, Color, DirectionalLight, GridHelper, Group, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type BufferGeometry, type Object3D } from 'three';
+import { Souci } from '../coeur/pont.ts';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ThreeMFLoader } from 'three/examples/jsm/loaders/3MFLoader.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
@@ -21,7 +23,7 @@ export function montrer(toile: HTMLCanvasElement, nom: string, octets: ArrayBuff
     triangles += (g.index?.count ?? g.getAttribute('position').count) / 3;
     n.material = matiere;
   });
-  if (!triangles) throw new Error('Ce fichier ne contient aucune forme.');
+  if (!triangles) throw new Souci('autre', t.visualiseur.fichierNeContientAucuneForme);
   const boite = new Box3().setFromObject(objet), dim = boite.getSize(new Vector3()), c = boite.getCenter(new Vector3());
   objet.position.sub(new Vector3(c.x, c.y, boite.min.z));
   // Les fichiers d'impression ont le haut en Z, la scène l'a en Y.

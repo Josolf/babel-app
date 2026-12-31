@@ -44,12 +44,12 @@ impl Drop for Partiel {
 
 #[allow(clippy::too_many_arguments)]
 pub async fn telecharger(gh: &Github, origine: &Origine, dossier: &Path, nom: &str, attendu: Option<&str>, taille: Option<u64>, stop: &AtomicBool, suivi: Suivi) -> Res<PathBuf> {
-    if !regles::nom_valide(nom) { return Err(Erreur::new("interdit", "Nom de fichier refusé.")); }
+    if !regles::nom_valide(nom) { return Err(Erreur::new("interdit", "nomFichierRefuse")); }
     let (url, accept) = match origine {
         Origine::Blob { sha, depot } if regles::sha_valide(sha) && depot.as_deref().is_none_or(regles::depot_valide) => (format!("{}/repos/{}/git/blobs/{sha}", gh.api, depot.clone().unwrap_or_else(|| gh.depot())), "application/vnd.github.raw+json"),
         Origine::Release { depot, fichier } if regles::depot_valide(depot) => (format!("{}/repos/{depot}/releases/assets/{fichier}", gh.api), "application/octet-stream"),
         Origine::Source { depot } if regles::depot_valide(depot) => (format!("{}/repos/{depot}/zipball", gh.api), "application/vnd.github+json"),
-        _ => return Err(Erreur::new("interdit", "Origine refusée.")),
+        _ => return Err(Erreur::new("interdit", "demandeRefusee")),
     };
     let rep = gh.requete(Method::GET, &url, accept).send().await?;
     if !rep.status().is_success() { return Err(erreur_statut(rep.status().as_u16())); }
@@ -60,8 +60,8 @@ pub async fn telecharger(gh: &Github, origine: &Origine, dossier: &Path, nom: &s
     let mut partiel = Partiel(tmp.clone(), false);
     let (mut recu, mut somme, mut flux) = (0u64, Sha256::new(), rep.bytes_stream());
     while let Some(m) = flux.next().await {
-        if stop.load(Ordering::Relaxed) { drop(f); return Err(Erreur::new("annule", "Téléchargement annulé.")); }
-        let m = match m { Ok(m) => m, Err(_) => { drop(f); return Err(Erreur::new("hors_ligne", "La connexion a été coupée pendant le téléchargement.")); } };
+        if stop.load(Ordering::Relaxed) { drop(f); return Err(Erreur::new("annule", "telechargementAnnule")); }
+        let m = match m { Ok(m) => m, Err(_) => { drop(f); return Err(Erreur::new("hors_ligne", "telechargementCoupe")); } };
         f.write_all(&m).await?;
         somme.update(&m);
         recu += m.len() as u64;
@@ -70,10 +70,10 @@ pub async fn telecharger(gh: &Github, origine: &Origine, dossier: &Path, nom: &s
     f.flush().await?;
     drop(f);
     if total.is_some_and(|t| t != recu) || taille.is_some_and(|t| t != recu) {
-        return Err(Erreur::new("corrompu", "Le fichier reçu est incomplet."));
+        return Err(Erreur::new("corrompu", "fichierIncomplet"));
     }
     if attendu.is_some_and(|a| a.trim_start_matches("sha256:") != hex::encode(somme.finalize())) {
-        return Err(Erreur::new("corrompu", "Le fichier reçu ne correspond pas à son empreinte."));
+        return Err(Erreur::new("corrompu", "empreinteFausse"));
     }
     let fin = libre(dossier, nom);
     tokio::fs::rename(&tmp, &fin).await?;
@@ -97,7 +97,7 @@ pub fn nom_release(nom: &str) -> String {
 pub async fn envoyer(gh: &Github, depot: &str, release: u64, fichier: &Path, nom: &str, stop: Arc<AtomicBool>, suivi: Suivi) -> Res<Envoye> {
     let nom = nom_release(nom);
     let taille = tokio::fs::metadata(fichier).await?.len();
-    if taille >= 2 * 1024 * 1024 * 1024 { return Err(Erreur::new("trop_gros", "GitHub refuse les fichiers de 2 Gio ou plus.")); }
+    if taille >= 2 * 1024 * 1024 * 1024 { return Err(Erreur::new("trop_gros", "plusDe2Go")); }
     let f = tokio::fs::File::open(fichier).await?;
     let (envoye, somme) = (Arc::new(AtomicU64::new(0)), Arc::new(std::sync::Mutex::new(Sha256::new())));
     let s2 = somme.clone();
@@ -114,14 +114,14 @@ pub async fn envoyer(gh: &Github, depot: &str, release: u64, fichier: &Path, nom
         .header("Content-Type", "application/octet-stream").header("Content-Length", taille)
         .timeout(std::time::Duration::from_secs(6 * 3600))
         .body(reqwest::Body::wrap_stream(flux)).send().await
-        .map_err(|_| Erreur::new("hors_ligne", "L'envoi a été interrompu."))?;
+        .map_err(|_| Erreur::new("hors_ligne", "envoiCoupe"))?;
     let statut = rep.status().as_u16();
-    if statut == 422 { return Err(Erreur::new("existe", format!("« {nom} » existe déjà dans cette Release."))); }
+    if statut == 422 { return Err(Erreur::new("existe", "fichierExiste").de(nom)); }
     if statut != 201 { return Err(erreur_statut(statut)); }
     let v: serde_json::Value = rep.json().await?;
     let sha256 = hex::encode(somme.lock().unwrap().clone().finalize());
     if v["digest"].as_str().is_some_and(|d| d != format!("sha256:{sha256}")) || v["size"].as_u64() != Some(taille) {
-        return Err(Erreur::new("corrompu", "GitHub n'a pas reçu le fichier en entier."));
+        return Err(Erreur::new("corrompu", "envoiIncomplet"));
     }
     Ok(Envoye { id: v["id"].as_u64().unwrap_or(0), nom: v["name"].as_str().unwrap_or(&nom).to_string(), taille, sha256 })
 }
@@ -132,7 +132,7 @@ pub struct Piece { pub nom: String, pub origine: Origine, #[serde(default)] pub 
 /// Une fiche en ZIP : la page web, ses images et ses fichiers.
 #[allow(clippy::too_many_arguments)]
 pub async fn exporter(gh: &Github, cache: &Cache, page: &str, pieces: &[Piece], dossier: &Path, nom: &str, stop: &AtomicBool, suivi: Suivi) -> Res<PathBuf> {
-    if !regles::nom_valide(nom) { return Err(Erreur::new("interdit", "Nom de fichier refusé.")); }
+    if !regles::nom_valide(nom) { return Err(Erreur::new("interdit", "nomFichierRefuse")); }
     let travail = cache.dossier().with_file_name(format!("export-{}", crate::github::maintenant()));
     tokio::fs::create_dir_all(&travail).await?;
     struct Menage(PathBuf);
@@ -140,7 +140,7 @@ pub async fn exporter(gh: &Github, cache: &Cache, page: &str, pieces: &[Piece], 
     let _menage = Menage(travail.clone());
     let mut prets = vec![];
     for (i, p) in pieces.iter().enumerate() {
-        if p.nom.split('/').any(|s| !regles::nom_valide(s)) { return Err(Erreur::new("interdit", "Nom de fichier refusé.")); }
+        if p.nom.split('/').any(|s| !regles::nom_valide(s)) { return Err(Erreur::new("interdit", "nomFichierRefuse")); }
         let muet: Suivi = Arc::new(|_, _| {});
         prets.push((p.nom.clone(), telecharger(gh, &p.origine, &travail, &format!("piece-{i}"), p.sha256.as_deref(), None, stop, muet).await?));
         suivi(i as u64 + 1, Some(pieces.len() as u64));
@@ -150,7 +150,7 @@ pub async fn exporter(gh: &Github, cache: &Cache, page: &str, pieces: &[Piece], 
     tokio::task::spawn_blocking(move || -> Res<()> {
         let tmp = cible.with_extension("zip.babel-part");
         let mut partiel = Partiel(tmp.clone(), false);
-        let zip_err = |e: zip::result::ZipError| Erreur::autre(e.to_string());
+        let zip_err = |e: zip::result::ZipError| Erreur::autre("systeme").de(e);
         let mut z = zip::ZipWriter::new(std::fs::File::create(&tmp)?);
         let o = zip::write::SimpleFileOptions::default().large_file(true);
         z.start_file("Ouvrir-moi.html", o).map_err(zip_err)?;
@@ -163,6 +163,6 @@ pub async fn exporter(gh: &Github, cache: &Cache, page: &str, pieces: &[Piece], 
         std::fs::rename(&tmp, &cible)?;
         partiel.1 = true;
         Ok(())
-    }).await.map_err(|e| Erreur::autre(e.to_string()))??;
+    }).await.map_err(|e| Erreur::autre("systeme").de(e))??;
     Ok(fin)
 }

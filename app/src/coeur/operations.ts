@@ -1,3 +1,4 @@
+import { t } from '../../../noyau/textes.ts';
 import { parse, stringify } from 'yaml';
 import { composer, decouper, lireFiche, lireParcours } from '../../../noyau/fiche.ts';
 import { composerCategories, FICHIER_CATEGORIES } from '../../../noyau/categories.ts';
@@ -30,11 +31,11 @@ export interface Fiche {
 export class Conflit extends Souci {
   leur: string;
   sha: string;
-  constructor(leur: string, sha: string) { super('conflit', 'Cette fiche a été modifiée ailleurs depuis son ouverture.'); this.leur = leur; this.sha = sha; }
+  constructor(leur: string, sha: string) { super('conflit', t.operations.ficheEteModifieeAilleursDepuis); this.leur = leur; this.sha = sha; }
 }
 export class Refus extends Souci {
   problemes: Probleme[];
-  constructor(problemes: Probleme[]) { super('saisie', problemes[0]?.message ?? 'La fiche contient des erreurs.'); this.problemes = problemes; }
+  constructor(problemes: Probleme[]) { super('saisie', problemes[0]?.message ?? t.operations.ficheContientErreurs); this.problemes = problemes; }
 }
 
 const contenu = (j: Joint): Contenu => (j.sha ? { sha: j.sha } : { base64: j.base64! });
@@ -50,9 +51,9 @@ export function controler(f: Fiche, catalogue: Catalogue): { entree?: Entree; te
   const ids = new Set([...catalogue.entrees.map((e) => e.id), f.id]);
   const r = lireFiche(f.categorie, f.id, texte, elements(f), { ids });
   const problemes = [...r.problemes, ...chercherSecrets(`${f.categorie}/${f.id}/README.md`, texte)];
-  if (!f.depart && catalogue.entrees.some((e) => e.id === f.id)) problemes.unshift({ niveau: 'erreur', chemin: f.id, message: `Une fiche s'appelle déjà « ${f.id} ».` });
+  if (!f.depart && catalogue.entrees.some((e) => e.id === f.id)) problemes.unshift({ niveau: 'erreur', chemin: f.id, message: t.operations.ficheAppelleDeja(f.id) });
   const autres = [...f.images, ...f.fichiers].map((j) => j.nom.toLowerCase());
-  if (new Set(autres).size !== autres.length) problemes.push({ niveau: 'erreur', chemin: f.id, message: 'Deux fichiers portent le même nom.' });
+  if (new Set(autres).size !== autres.length) problemes.push({ niveau: 'erreur', chemin: f.id, message: t.operations.deuxFichiersPortentMemeNom });
   return { ...(r.entree ? { entree: r.entree } : {}), texte, problemes };
 }
 
@@ -78,7 +79,7 @@ async function majParcours(base: Base, catalogue: Catalogue, changements: Change
     const chemin = `parcours/${p.id}.md`;
     const texte = placer(await base.lire(chemin), id, voulu);
     const r = lireParcours(p.id, texte);
-    if (!r.parcours) throw new Souci('saisie', `Le parcours « ${p.titre} » serait vide : y garder au moins une fiche.`);
+    if (!r.parcours) throw new Souci('saisie', t.operations.parcoursSeraitVideYGarder(p.titre));
     changements.set(chemin, { texte });
     Object.assign(p, r.parcours);
   }
@@ -104,17 +105,17 @@ const dossier = (arbre: Arbre, prefixe: string) => [...arbre.keys()].filter((c) 
 const infosConnues = (c: Catalogue, id: string) => id in CATEGORIES || !!c.categories?.[id] || c.entrees.some((e) => e.categorie === id);
 
 export async function enregistrer(pont: PontApi, depot: string, f: Fiche): Promise<Instantane | null> {
-  const message = `${f.depart ? 'Modification' : 'Ajout'} : ${f.entete.titre}`;
+  const message = `${f.depart ? t.operations.modification : t.operations.ajout} : ${f.entete.titre}`;
   const { instantane } = await publier(pont, depot, message, async (base) => {
     const catalogue = await catalogueDe(base);
     const prefixe = `${f.categorie}/${f.id}/`;
     if (f.depart) {
       const chemin = `${f.depart.categorie}/${f.id}/README.md`, actuel = base.arbre.get(chemin);
-      if (!actuel) throw new Souci('introuvable', "Cette fiche a été supprimée ou déplacée ailleurs. Le brouillon est conservé.");
+      if (!actuel) throw new Souci('introuvable', t.operations.ficheEteSupprimeeOuDeplacee);
       if (actuel.sha !== f.depart.sha) throw new Conflit(await base.lire(chemin), actuel.sha);
       if (f.depart.categorie !== f.categorie) {
         const citent = catalogue.entrees.filter((e) => e.id !== f.id && e.liens.includes(f.id));
-        if (citent.length) throw new Souci('saisie', `Impossible de changer de catégorie : le guide de ${citent.map((e) => `« ${e.titre} »`).join(', ')} mène à cette fiche.`);
+        if (citent.length) throw new Souci('saisie', t.operations.impossibleChangerCategorieGuideMene(citent.map((e) => t.operations.entreGuillemets(e.titre)).join(', ')));
       }
     }
     const n = f.nouvelleCategorie && !infosConnues(catalogue, f.categorie) ? f.nouvelleCategorie : null;
@@ -137,7 +138,7 @@ export async function enregistrer(pont: PontApi, depot: string, f: Fiche): Promi
 }
 
 export async function changerEtat(pont: PontApi, depot: string, entree: Pick<Entree, 'id' | 'categorie' | 'titre'>, etat: Etat): Promise<Instantane | null> {
-  const { instantane } = await publier(pont, depot, `${etat === 'archive' ? 'Archivage' : 'Remise en service'} : ${entree.titre}`, async (base) => {
+  const { instantane } = await publier(pont, depot, `${etat === 'archive' ? t.operations.archivage : t.operations.remiseEnService} : ${entree.titre}`, async (base) => {
     const catalogue = await catalogueDe(base), chemin = `${entree.categorie}/${entree.id}/README.md`;
     const { donnees, guide } = decouper(await base.lire(chemin));
     const changements: Changements = new Map([[chemin, { texte: composer({ ...donnees, etat } as Partial<Entete>, guide) }]]);
@@ -150,14 +151,14 @@ export async function changerEtat(pont: PontApi, depot: string, entree: Pick<Ent
 
 /** Supprime la fiche, la retire des « voir aussi » et des parcours. Refuse si un guide mène encore à elle. */
 export async function supprimer(pont: PontApi, depot: string, entree: Pick<Entree, 'id' | 'categorie' | 'titre'>, confirmation: string): Promise<Instantane | null> {
-  if (confirmation.trim() !== entree.titre) throw new Souci('saisie', 'Le nom saisi ne correspond pas.');
+  if (confirmation.trim() !== entree.titre) throw new Souci('saisie', t.operations.nomSaisiNeCorrespondPas);
   const { instantane } = await publier(pont, depot, `Suppression : ${entree.titre}`, async (base) => {
     const catalogue = await catalogueDe(base);
     const citent = catalogue.entrees.filter((e) => e.id !== entree.id && e.liens.includes(entree.id));
-    if (citent.length) throw new Souci('saisie', `Le guide de ${citent.map((e) => `« ${e.titre} »`).join(', ')} mène à cette fiche. Retirer ce lien d'abord.`);
+    if (citent.length) throw new Souci('saisie', t.operations.guideMeneFicheRetirerLien(citent.map((e) => t.operations.entreGuillemets(e.titre)).join(', ')));
     const changements: Changements = new Map();
     for (const chemin of dossier(base.arbre, `${entree.categorie}/${entree.id}/`)) changements.set(chemin, null);
-    if (!changements.size) throw new Souci('introuvable', 'Cette fiche a déjà été supprimée.');
+    if (!changements.size) throw new Souci('introuvable', t.operations.ficheDejaEteSupprimee);
     for (const e of catalogue.entrees) if (e.id !== entree.id && e.voir_aussi.includes(entree.id)) {
       const chemin = `${e.categorie}/${e.id}/README.md`, { donnees, guide } = decouper(await base.lire(chemin));
       e.voir_aussi = e.voir_aussi.filter((v) => v !== entree.id);

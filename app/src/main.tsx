@@ -1,3 +1,4 @@
+import { t } from '../../noyau/textes.ts';
 import '@fontsource/pixelify-sans/600.css';
 import '@fontsource/alegreya-sans/400.css';
 import '@fontsource/alegreya-sans/400-italic.css';
@@ -13,4 +14,4 @@ import { lireTheme, poserTheme } from './pages/Reglages.tsx';
 
 poserTheme(lireTheme());
 const pont = '__TAURI_INTERNALS__' in window ? pontTauri : 'Android' in window ? creerPontAndroid(window.Android as never) : import.meta.env.DEV ? await (await import('./coeur/pont-demo.ts')).creerPontDemo() : null;
-createRoot(document.getElementById('racine')!).render(pont ? <App pont={pont} /> : <p>Babel s'ouvre avec son application.</p>);
+createRoot(document.getElementById('racine')!).render(pont ? <App pont={pont} /> : <p>{t.app.babelOuvreAvecSonApplication}</p>);

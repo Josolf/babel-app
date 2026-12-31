@@ -1,13 +1,15 @@
+import { t } from '../../../noyau/textes.ts';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import donnees from '../images/tours/tours.json';
 import { avantChangement, HEURES, heureDuMoment, lireChoix, recolorer, type Heure, type Moment } from '../coeur/tours.ts';
 
 const vues = import.meta.glob<string>('../images/tours/*.png', { eager: true, import: 'default', query: '?url' });
-export const STYLES = donnees.styles as Record<string, { nom: string; aPart?: boolean; chromas: Record<string, string> }>;
+export const STYLES = donnees.styles as Record<string, { aPart?: boolean; chromas: string[] }>;
 const PALETTES = donnees.palettes as Record<string, Record<string, Record<string, string>>>;
 
 export interface Tour { style: string; chroma: string }
-export const premierChroma = (style: string) => Object.keys(STYLES[style]!.chromas)[0]!;
+const nomDeTour = (style: string) => (t.tours as Record<string, string>)[style]!;
+export const premierChroma = (style: string) => STYLES[style]!.chromas[0]!;
 const lire = () => `${lireChoix(localStorage.getItem('babel.tour'), STYLES)} ${lireHeure()}`;
 function lireHeure(): Heure { const h = localStorage.getItem('babel.heure'); return h && Object.hasOwn(HEURES, h) ? h as Heure : 'auto'; }
 
@@ -58,8 +60,8 @@ export const MaTour = ({ className }: { className?: string }) => <VueTour {...us
 export function ChoixTour() {
   const { style, chroma, heure, moment } = useTour();
   return <>
-    <div className="heures" role="group" aria-label="Heure du décor"><h3>Heure du décor</h3><div className="onglets">{(Object.keys(HEURES) as Heure[]).map((h) => <button type="button" key={h} aria-pressed={heure === h} onClick={() => poserHeure(h)}>{HEURES[h]}</button>)}</div></div>
-    <fieldset className="salles tours chromas"><legend>Chroma, {STYLES[style]!.nom}</legend>{Object.entries(STYLES[style]!.chromas).map(([c, nom]) => <label key={c}><input type="radio" name="chroma" checked={chroma === c} onChange={() => poserTour({ style, chroma: c })} /><VueTour style={style} chroma={c} moment={moment} /><span>{nom}</span></label>)}</fieldset>
-    <fieldset className="salles tours styles"><legend>Tour de l'accueil</legend>{Object.entries(STYLES).map(([s, { nom }]) => <label key={s}><input type="radio" name="tour" checked={style === s} onChange={() => poserTour({ style: s, chroma: premierChroma(s) })} /><VueTour style={s} chroma={s === style ? chroma : premierChroma(s)} moment={moment} /><span>{nom}</span></label>)}</fieldset>
+    <div className="heures" role="group" aria-label={t.decor.heureDuDecor}><h3>{t.decor.heureDuDecor}</h3><div className="onglets">{(Object.keys(HEURES) as Heure[]).map((h) => <button type="button" key={h} aria-pressed={heure === h} onClick={() => poserHeure(h)}>{HEURES[h]}</button>)}</div></div>
+    <fieldset className="salles tours chromas"><legend>{t.decor.chroma(nomDeTour(style))}</legend>{STYLES[style]!.chromas.map((c) => <label key={c}><input type="radio" name="chroma" checked={chroma === c} onChange={() => poserTour({ style, chroma: c })} /><VueTour style={style} chroma={c} moment={moment} /><span>{(t.chromas as Record<string, string>)[c]}</span></label>)}</fieldset>
+    <fieldset className="salles tours styles"><legend>{t.decor.tourDeAccueil}</legend>{Object.keys(STYLES).map((s) => <label key={s}><input type="radio" name="tour" checked={style === s} onChange={() => poserTour({ style: s, chroma: premierChroma(s) })} /><VueTour style={s} chroma={s === style ? chroma : premierChroma(s)} moment={moment} /><span>{nomDeTour(s)}</span></label>)}</fieldset>
   </>;
 }

@@ -1,3 +1,4 @@
+import { t } from './textes.ts';
 export interface InfosCategorie { nom: string; phrase: string }
 
 /**
@@ -5,17 +6,17 @@ export interface InfosCategorie { nom: string; phrase: string }
  * Tout autre rayon se crée en ajoutant un dossier : voir categories.ts.
  */
 export const CATEGORIES: Record<string, InfosCategorie> = {
-  'procedures': { nom: 'Procédures', phrase: 'Marches à suivre, étape par étape' },
-  'tutoriels': { nom: 'Tutoriels', phrase: 'De quoi apprendre : les miens, et ceux trouvés en ligne' },
-  'logiciels': { nom: 'Logiciels', phrase: "Programmes et applications faits par d'autres" },
-  'sites': { nom: 'Sites', phrase: 'Sites et services en ligne à retrouver' },
-  'mes-outils': { nom: 'Mes outils', phrase: 'Ce que j’ai créé' },
-  'modeles-3d': { nom: 'Modèles 3D', phrase: 'Objets à imprimer, avec leurs fichiers et leurs réglages' },
-  'listes': { nom: 'Listes', phrase: 'Mots, références, choses à voir ou à essayer' },
-  'notes': { nom: 'Notes', phrase: 'Idées, mémos et choses apprises' },
-  'ressources': { nom: 'Ressources', phrase: 'Images, sons, polices, documents à réutiliser' },
-  'configurations': { nom: 'Configurations', phrase: 'Réglages exportés et profils' },
-  'scripts': { nom: 'Scripts', phrase: 'Petits scripts autonomes' },
+  'procedures': { nom: t.rayons.procedures, phrase: t.rayons.marchesSuivreEtapeParEtape },
+  'tutoriels': { nom: t.rayons.tutoriels, phrase: t.rayons.quoiApprendreMiensCeuxTrouves },
+  'logiciels': { nom: t.rayons.logiciels, phrase: t.rayons.programmesApplicationsFaitsParAutres },
+  'sites': { nom: t.rayons.sites, phrase: t.rayons.sitesServicesLigneRetrouver },
+  'mes-outils': { nom: t.rayons.mesOutils, phrase: t.rayons.queAiCree },
+  'modeles-3d': { nom: t.rayons.modeles3d, phrase: t.rayons.objetsImprimerAvecLeursFichiers },
+  'listes': { nom: t.rayons.listes, phrase: t.rayons.motsReferencesChosesVoirOu },
+  'notes': { nom: t.rayons.notes, phrase: t.rayons.ideesMemosChosesApprises },
+  'ressources': { nom: t.rayons.ressources, phrase: t.rayons.imagesSonsPolicesDocumentsReutiliser },
+  'configurations': { nom: t.rayons.configurations, phrase: t.rayons.reglagesExportesProfils },
+  'scripts': { nom: t.rayons.scripts, phrase: t.rayons.petitsScriptsAutonomes },
 };
 
 export type Categorie = string;

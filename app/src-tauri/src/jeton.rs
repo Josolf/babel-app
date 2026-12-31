@@ -5,7 +5,7 @@ const SERVICE: &str = "Babel";
 const COMPTE: &str = "github";
 
 fn entree() -> Res<keyring::Entry> {
-    keyring::Entry::new(SERVICE, COMPTE).map_err(|e| Erreur::autre(format!("Gestionnaire d'identification : {e}")))
+    keyring::Entry::new(SERVICE, COMPTE).map_err(|e| Erreur::autre("gestionnaire").de(e))
 }
 
 pub fn lire() -> Option<String> {
@@ -13,13 +13,13 @@ pub fn lire() -> Option<String> {
 }
 
 pub fn ranger(jeton: &str) -> Res<()> {
-    entree()?.set_password(jeton).map_err(|e| Erreur::autre(format!("Gestionnaire d'identification : {e}")))
+    entree()?.set_password(jeton).map_err(|e| Erreur::autre("gestionnaire").de(e))
 }
 
 pub fn oublier() -> Res<()> {
     match entree()?.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-        Err(e) => Err(Erreur::autre(format!("Gestionnaire d'identification : {e}"))),
+        Err(e) => Err(Erreur::autre("gestionnaire").de(e)),
     }
 }
 

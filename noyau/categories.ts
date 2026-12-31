@@ -1,3 +1,4 @@
+import { langue, t } from './textes.ts';
 import { parse, stringify } from 'yaml';
 import { CATEGORIES, ID_VALIDE, type Catalogue, type InfosCategorie, type Probleme } from './types.ts';
 
@@ -24,7 +25,7 @@ export function infosCategorie(c: string, catalogue?: AvecCategories): InfosCate
   return CATEGORIES[c] ?? catalogue?.categories?.[c] ?? { nom: c.replace(/-/g, ' ').replace(/^./, (l) => l.toUpperCase()), phrase: '' };
 }
 
-const alphabetique = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
+const alphabetique = new Intl.Collator(langue, { sensitivity: 'base', numeric: true });
 /** Les catégories proposées d'office, puis celles ajoutées, par ordre alphabétique. */
 export function listeCategories(catalogue: AvecCategories): string[] {
   const base = Object.keys(CATEGORIES);
@@ -35,14 +36,14 @@ export function listeCategories(catalogue: AvecCategories): string[] {
 export function lireCategories(texte: string): { categories?: Record<string, InfosCategorie>; problemes: Probleme[] } {
   const rate = (message: string) => ({ problemes: [{ niveau: 'erreur' as const, chemin: FICHIER_CATEGORIES, message }] });
   let v: unknown;
-  try { v = parse(texte, { schema: 'core' }) ?? {}; } catch { return rate('le fichier est illisible'); }
-  if (typeof v !== 'object' || Array.isArray(v)) return rate('une ligne par catégorie est attendue : « jeux-video: { nom: Jeux vidéo, phrase: Mes jeux } »');
+  try { v = parse(texte, { schema: 'core' }) ?? {}; } catch { return rate(t.categories.fichierIllisible); }
+  if (typeof v !== 'object' || Array.isArray(v)) return rate(t.categories.ligneParCategorieAttendueJeux);
   const categories: Record<string, InfosCategorie> = {};
   for (const [id, x] of Object.entries(v as Record<string, unknown>)) {
-    if (!categorieValide(id)) return rate(`« ${id} » ne peut pas servir de catégorie : minuscules sans accent, avec des tirets, et pas le nom d'un dossier de Babel`);
+    if (!categorieValide(id)) return rate(t.categories.nePeutPasServirCategorie(id));
     const { nom, phrase } = (typeof x === 'string' ? { nom: x } : x ?? {}) as { nom?: unknown; phrase?: unknown };
     categories[id] = { nom: typeof nom === 'string' && nom.trim() ? nom.trim() : infosCategorie(id).nom, phrase: typeof phrase === 'string' ? phrase.trim().replace(/\.$/, '') : '' };
   }
   return { categories, problemes: [] };
 }
-export const composerCategories = (c: Record<string, InfosCategorie>) => `# Noms affichés des catégories ajoutées à Babel. La clé est le nom du dossier.\n${stringify(c, { lineWidth: 0 })}`;
+export const composerCategories = (c: Record<string, InfosCategorie>) => t.categories.nomsAffichesCategoriesAjouteesBabel(stringify(c, { lineWidth: 0 }));

@@ -1,3 +1,4 @@
+import { t } from '../../../noyau/textes.ts';
 import { CircleDashed, Library } from 'lucide-react';
 import { useMemo } from 'react';
 import { infosCategorie, listeCategories } from '../../../noyau/categories.ts';
@@ -22,34 +23,34 @@ export function Accueil() {
   if (!visibles.length) return (
     <main className="vide">
       <MaTour className="illustre" />
-      <h1>La bibliothèque est vide</h1>
-      <p>Une procédure, un logiciel, un modèle 3D, une liste, une idée : tout ce qui servira un jour a sa place ici.</p>
-      <a className="bouton fort" href="#/nouveau">Ajouter une première fiche</a>
+      <h1>{t.accueil.bibliothequeVide}</h1>
+      <p>{t.accueil.procedureLogicielModele3dListe}</p>
+      <a className="bouton fort" href="#/nouveau">{t.accueil.ajouterPremiereFiche}</a>
     </main>
   );
   return (
     <main>
     <section className="accueil-tete" style={{ backgroundImage: tour && `url(${tour})` }}>
-      <h1>Ma bibliothèque</h1>
-      <p>{visibles.length} fiches pour garder et retrouver tout ce qui m'est utile.</p>
+      <h1>{t.accueil.maBibliotheque}</h1>
+      <p>{t.accueil.fichesPourGarderRetrouverTout(visibles.length)}</p>
     </section>
     <div className="accueil">
-      <nav className="menu" aria-label="Rayons">
+      <nav className="menu" aria-label={t.accueil.rayons}>
         <ul>
-          <li><a href={`#/${versRecherche({})}`}><Library aria-hidden="true" />Tout<span>{visibles.length}</span></a></li>
+          <li><a href={`#/${versRecherche({})}`}><Library aria-hidden="true" />{t.accueil.tout}<span>{visibles.length}</span></a></li>
           {rayons.map(({ cat, fiches }) => <li key={cat}><a href={`#/${versRecherche({ categorie: cat })}`}><Icone de={cat} />{infosCategorie(cat, c).nom}<span>{fiches.length}</span></a></li>)}
         </ul>
-        {incompletes > 0 && <ul><li><a href={`#/${versRecherche({ filtre: 'a-completer' })}`}><CircleDashed aria-hidden="true" />À compléter<span>{incompletes}</span></a></li></ul>}
+        {incompletes > 0 && <ul><li><a href={`#/${versRecherche({ filtre: 'a-completer' })}`}><CircleDashed aria-hidden="true" />{t.accueil.aCompleter}<span>{incompletes}</span></a></li></ul>}
       </nav>
       <div className="rayons">
         {rayons.map(({ cat, fiches }) => (
           <section key={cat}>
-            <header><Icone de={cat} /><h2>{infosCategorie(cat, c).nom}</h2><p>{infosCategorie(cat, c).phrase}</p>{fiches.length > PAR_RAYON && <a href={`#/${versRecherche({ categorie: cat })}`}>Voir les {fiches.length}</a>}</header>
+            <header><Icone de={cat} /><h2>{infosCategorie(cat, c).nom}</h2><p>{infosCategorie(cat, c).phrase}</p>{fiches.length > PAR_RAYON && <a href={`#/${versRecherche({ categorie: cat })}`}>{t.accueil.voirLes(fiches.length)}</a>}</header>
             <ul className="cartes">{fiches.slice(0, PAR_RAYON).map((e) => <Carte key={cleDeVue(e)} e={e} />)}</ul>
           </section>
         ))}
         {aRemplir.length > 0 && <section>
-          <header><h2>Rayons à remplir</h2><p>Ou n'importe quel autre : en ajoutant une fiche, on peut créer son rayon.</p></header>
+          <header><h2>{t.accueil.rayonsARemplir}</h2><p>{t.accueil.ouImporteQuelAutreAjoutant}</p></header>
           <ul className="a-remplir">{aRemplir.map((cat) => <li key={cat}><a href={`#/nouveau?categorie=${cat}`}><Icone de={cat} /><strong>{infosCategorie(cat, c).nom}</strong><span>{infosCategorie(cat, c).phrase}</span></a></li>)}</ul>
         </section>}
       </div>

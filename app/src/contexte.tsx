@@ -1,3 +1,4 @@
+import { t } from '../../noyau/textes.ts';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Entree } from '../../noyau/types.ts';
 import { charger, type Instantane } from './coeur/depot.ts';
@@ -75,7 +76,7 @@ export function Fournisseur({ pont, connexion, reconnecter, children }: { pont: 
     setAvancements((x) => ({ ...x, [id]: { id, recu: 0, total: null } }));
     try {
       const chemin = await faire();
-      avis(fini, 'info', { nom: 'Montrer', faire: () => void pont.montrer(chemin).catch((e) => avis(souci(e).message, 'erreur')) });
+      avis(fini, 'info', { nom: t.app.montrer, faire: () => void pont.montrer(chemin).catch((e) => avis(souci(e).message, 'erreur')) });
     } catch (e) {
       const s = souci(e);
       avis(s.message, s.genre === 'annule' ? 'info' : 'erreur');
@@ -92,7 +93,7 @@ export function Fournisseur({ pont, connexion, reconnecter, children }: { pont: 
           <div key={a.id} className={`avis ${a.genre}`}>
             <span>{a.texte}</span>
             {a.action && <button type="button" onClick={a.action.faire}>{a.action.nom}</button>}
-            <button type="button" className="fermer" aria-label="Fermer" onClick={() => setAvis((l) => l.filter((x) => x.id !== a.id))}>×</button>
+            <button type="button" className="fermer" aria-label={t.app.fermer} onClick={() => setAvis((l) => l.filter((x) => x.id !== a.id))}>×</button>
           </div>
         ))}
       </div>

@@ -1,3 +1,4 @@
+import { t } from './textes.ts';
 import type { Catalogue, Entree, Parcours } from './types.ts';
 import { FICHIER_CATEGORIES, lireCategories, peutEtreCategorie } from './categories.ts';
 import { lireFiche, lireParcours } from './fiche.ts';
@@ -33,7 +34,7 @@ export async function rattraper(c: Catalogue, arbre: Arbre, lire: (chemin: strin
     if (texte === null) return garder();
     const r = analyser(texte);
     if (r.valeur) { empreintes[chemin] = arbre.get(chemin)!.sha; return r.valeur; }
-    illisibles.push({ chemin, message: r.problemes.find((p) => p.niveau === 'erreur')?.message ?? 'page illisible' });
+    illisibles.push({ chemin, message: r.problemes.find((p) => p.niveau === 'erreur')?.message ?? t.rattraper.pageIllisible });
     return garder();
   };
 
@@ -62,7 +63,7 @@ export async function rattraper(c: Catalogue, arbre: Arbre, lire: (chemin: strin
   // Les fiches déjà connues passent avant les nouvelles, si deux portent le même identifiant.
   for (const e of entrees.filter((x) => !!x).sort((a, b) => Number(connues.has(cheminFiche(b))) - Number(connues.has(cheminFiche(a))))) {
     const autre = vus.get(e.id);
-    if (autre) { illisibles.push({ chemin: cheminFiche(e), message: `une autre fiche s'appelle déjà « ${e.id} » : ${autre}` }); delete empreintes[cheminFiche(e)]; continue; }
+    if (autre) { illisibles.push({ chemin: cheminFiche(e), message: t.rattraper.autreFicheAppelleDeja(e.id, autre) }); delete empreintes[cheminFiche(e)]; continue; }
     vus.set(e.id, cheminFiche(e)); uniques.push(e);
   }
   return { catalogue: { version: 1, entrees: uniques, parcours: suites.filter((x) => !!x), ...(categories ? { categories } : {}), empreintes }, illisibles: illisibles.sort((a, b) => (a.chemin < b.chemin ? -1 : 1)) };
